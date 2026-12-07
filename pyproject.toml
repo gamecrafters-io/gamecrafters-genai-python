@@ -1,0 +1,50 @@
+[project]
+name = "gamecrafters-genai"
+version = "0.0.1"
+description = "Unified multi-provider LLM access and function tool execution."
+authors = [
+    { name = "GameCrafters", email = "support@gamecrafters.io" }
+]
+requires-python = ">=3.14"
+dependencies = [
+    "docstring-parser>=0.16",
+    "pydantic>=2.13.4",
+]
+
+[project.optional-dependencies]
+openai = [
+    "openai>=3.3.1",
+]
+deepseek = [
+    "openai>=3.3.1",
+]
+anthropic = [
+    "anthropic>=1.0.0",
+]
+gemini = [
+    "google-genai>=2.25.0",
+]
+all = [
+    "gamecrafters-genai[anthropic,deepseek,gemini,openai]",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.1.1",
+    "pytest-asyncio",
+    "pytest-cov",
+]
+
+[build-system]
+requires = ["uv_build>=0.10.4,<0.11.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "genai"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_default_fixture_loop_scope = "function"
+markers = [
+    "integration: live tests that call external LLM APIs",
+]

@@ -1,0 +1,50 @@
+import importlib.resources
+import subprocess
+import sys
+import textwrap
+
+import genai
+
+# Runs in a fresh interpreter, where a meta path finder stands in for an
+# environment without the optional provider SDKs and records every attempt to
+# import one of them.
+_IMPORT_WITHOUT_PROVIDER_SDKS = textwrap.dedent(
+    """
+    import importlib.abc
+    import sys
+
+    attempted = []
+
+
+    class ProviderSDKBlocker(importlib.abc.MetaPathFinder):
+
+        def find_spec(self, name, path, target=None):
+            if name.partition(".")[0] in ("anthropic", "openai") or (
+                name.startswith("google.genai")
+            ):
+                attempted.append(name)
+                raise ModuleNotFoundError(f"No module named {name!r}", name=name)
+            return None
+
+
+    sys.meta_path.insert(0, ProviderSDKBlocker())
+    import genai
+
+    sys.exit(f"import genai loaded {attempted}" if attempted else 0)
+    """
+)
+
+
+def test_import_without_provider_sdks():
+    result = subprocess.run(
+        [sys.executable, "-c", _IMPORT_WITHOUT_PROVIDER_SDKS],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert result.returncode == 0, result.stderr
+
+
+def test_package_ships_py_typed_marker():
+    assert importlib.resources.files(genai).joinpath("py.typed").is_file()
