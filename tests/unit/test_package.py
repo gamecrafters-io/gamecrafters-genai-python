@@ -4,6 +4,9 @@ import sys
 import textwrap
 
 import genai
+from genai import client
+from genai import provider
+from genai.framework import chat
 
 # Runs in a fresh interpreter, where a meta path finder stands in for an
 # environment without the optional provider SDKs and records every attempt to
@@ -47,3 +50,22 @@ def test_import_without_provider_sdks():
 
 def test_package_ships_py_typed_marker():
     assert importlib.resources.files(genai).joinpath("py.typed").is_file()
+
+
+def test_package_exports_the_public_api():
+    assert genai.__all__ == (
+        "Client",
+        "Message",
+        "ChatCompletion",
+        "ChatCompletionChunk",
+        "Provider",
+        "ProviderFactory",
+        "LLMError",
+    )
+    assert genai.Client is client.Client
+    assert genai.Message is chat.Message
+    assert genai.ChatCompletion is chat.ChatCompletion
+    assert genai.ChatCompletionChunk is chat.ChatCompletionChunk
+    assert genai.Provider is provider.Provider
+    assert genai.ProviderFactory is provider.ProviderFactory
+    assert genai.LLMError is provider.LLMError
