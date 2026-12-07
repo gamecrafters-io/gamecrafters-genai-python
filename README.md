@@ -1,0 +1,317 @@
+<a id="readme-top"></a>
+
+<div align="center">
+  <h1>gamecrafters-genai</h1>
+
+  <p>
+    One client for chat completions from OpenAI, DeepSeek, Anthropic, and
+    Gemini, in the OpenAI format, with Python functions as tools.
+  </p>
+
+[![Python][python-shield]](#prerequisites)
+[![Issues][issues-shield]][issues-url]
+
+  <p>
+    <a href="#usage">Usage</a>
+    &middot;
+    <a href="https://github.com/gamecrafters-io/gamecrafters-python/issues/new?labels=bug">Report a bug</a>
+    &middot;
+    <a href="https://github.com/gamecrafters-io/gamecrafters-python/issues/new?labels=enhancement">Suggest a feature</a>
+  </p>
+</div>
+
+<details>
+  <summary>Table of Contents</summary>
+  <ol>
+    <li>
+      <a href="#about-the-project">About The Project</a>
+      <ul>
+        <li><a href="#built-with">Built With</a></li>
+      </ul>
+    </li>
+    <li>
+      <a href="#getting-started">Getting Started</a>
+      <ul>
+        <li><a href="#prerequisites">Prerequisites</a></li>
+        <li><a href="#installation">Installation</a></li>
+      </ul>
+    </li>
+    <li>
+      <a href="#usage">Usage</a>
+      <ul>
+        <li><a href="#providers">Providers</a></li>
+        <li><a href="#streaming">Streaming</a></li>
+        <li><a href="#async-requests">Async Requests</a></li>
+        <li><a href="#tools">Tools</a></li>
+      </ul>
+    </li>
+    <li><a href="#roadmap">Roadmap</a></li>
+    <li><a href="#contributing">Contributing</a></li>
+    <li><a href="#contact">Contact</a></li>
+    <li><a href="#license">License</a></li>
+  </ol>
+</details>
+
+## About The Project
+
+`gamecrafters-genai` sends chat completion requests to several LLM providers
+through one client. You write each request in OpenAI's chat completions format
+and name its model as `<provider>:<model>`, such as `openai:gpt-5-mini`; the
+client translates the request for that provider and returns the answer in the
+same format, whichever provider gave it. Switching providers is a matter of
+changing the model name.
+
+Key features:
+
+- One `create` call for OpenAI, DeepSeek, Anthropic, and Gemini, with
+  messages, parameters, and responses in the OpenAI format.
+- Each provider's SDK is an optional extra, imported only when a request first
+  uses that provider.
+- Streaming with `stream=True`, and async requests with `acreate`.
+- Tools from plain Python functions: type annotations and docstrings describe
+  them to the model, and pydantic validates the arguments of each call.
+- An automatic tool loop: given `max_turns`, a request runs the tool calls that
+  the model makes and sends back the results until the model answers.
+- The model's reasoning, where the provider returns it, in the message's
+  `reasoning_content`.
+
+### Built With
+
+- [Python](https://www.python.org/)
+- [Pydantic](https://docs.pydantic.dev/)
+- [docstring-parser](https://github.com/rr-/docstring_parser)
+- [OpenAI Python SDK](https://github.com/openai/openai-python)
+- [Anthropic Python SDK](https://github.com/anthropics/anthropic-sdk-python)
+- [Google Gen AI SDK](https://github.com/googleapis/python-genai)
+- [uv](https://docs.astral.sh/uv/)
+
+[Back to top](#readme-top)
+
+## Getting Started
+
+### Prerequisites
+
+- Python: 3.14 or later
+- An API key for each provider you use
+
+### Installation
+
+The package is not on PyPI yet, so install it from this repository.
+
+1. Install the package with the extra of each provider you use: `openai`,
+   `deepseek`, `anthropic`, `gemini`, or `all` for every provider.
+
+   ```sh
+   pip install "gamecrafters-genai[openai] @ git+https://github.com/gamecrafters-io/gamecrafters-python.git"
+   ```
+
+   In a uv project, add it as a dependency instead:
+
+   ```sh
+   uv add "gamecrafters-genai[openai] @ git+https://github.com/gamecrafters-io/gamecrafters-python.git"
+   ```
+
+2. Set the API keys of your providers in the environment.
+
+   ```dotenv
+   OPENAI_API_KEY=your_openai_api_key
+   DEEPSEEK_API_KEY=your_deepseek_api_key
+   ANTHROPIC_API_KEY=your_anthropic_api_key
+   GEMINI_API_KEY=your_gemini_api_key
+   ```
+
+[Back to top](#readme-top)
+
+## Usage
+
+The package is imported as `genai`. Send a chat completion request:
+
+```python
+import genai
+
+client = genai.Client()
+response = client.chat.completions.create(
+    model="openai:gpt-5-mini",
+    messages=[{"role": "user", "content": "Hello!"}],
+)
+print(response.choices[0].message.content)
+```
+
+This prints the model's answer, such as `Hello! How can I help you today?`. To
+ask another provider, change the model, such as to
+`anthropic:claude-sonnet-5-5`. Messages can be dicts in the OpenAI format or
+`genai.Message` objects, and request parameters in the OpenAI format, such as
+`temperature` and `max_tokens`, go in as keyword arguments. The response is a
+`genai.ChatCompletion` in the OpenAI format.
+
+### Providers
+
+The client creates each provider on the first request that names it. By
+default, a provider reads its API key from the environment:
+
+- `openai`: `OPENAI_API_KEY`
+- `deepseek`: `DEEPSEEK_API_KEY`
+- `anthropic`: `ANTHROPIC_API_KEY`
+- `gemini`: `GEMINI_API_KEY` or `GOOGLE_API_KEY`
+
+To pass the keys yourself, or other arguments of a provider's constructor,
+give the client a configuration for each provider:
+
+```python
+client = genai.Client(
+    {
+        "openai": {"api_key": openai_api_key},
+        "anthropic": {"api_key": anthropic_api_key},
+    }
+)
+```
+
+`client.configure` takes the same mapping later; a provider that was already
+created is created again, with the new arguments, by its next request. A
+provider whose SDK is not installed raises an `ImportError` that names the
+extra to install, and a provider's failure raises `genai.LLMError`.
+
+### Streaming
+
+With `stream=True`, `create` returns an iterator over the completion's chunks,
+each a `genai.ChatCompletionChunk` in the OpenAI format:
+
+```python
+stream = client.chat.completions.create(
+    model="openai:gpt-5-mini",
+    messages=[{"role": "user", "content": "Tell me a story."}],
+    stream=True,
+)
+for chunk in stream:
+    if chunk.choices:
+        print(chunk.choices[0].delta.content or "", end="")
+```
+
+### Async Requests
+
+`acreate` is `create` for async code: it takes the same arguments and does not
+block the event loop. With `stream=True`, awaiting it gives an async iterator
+over the chunks.
+
+```python
+import asyncio
+
+import genai
+
+
+async def main():
+    client = genai.Client()
+    response = await client.chat.completions.acreate(
+        model="openai:gpt-5-mini",
+        messages=[{"role": "user", "content": "Hello!"}],
+    )
+    print(response.choices[0].message.content)
+
+
+asyncio.run(main())
+```
+
+### Tools
+
+A Python function, sync or async, becomes a tool named after the function.
+Each parameter needs a type annotation, which can be any type that pydantic
+validates, and the docstring gives the descriptions of the tool and its
+parameters. Given `tools` and `max_turns`, a request runs the tool calls that
+the model makes and sends back the results until the model answers, making at
+most `max_turns` requests:
+
+```python
+def get_weather(city: str, days: int = 1) -> dict[str, object]:
+    """Returns the weather forecast for a city.
+
+    Args:
+        city: The name of the city.
+        days: The number of days to forecast.
+    """
+    return {"city": city, "days": days, "forecast": "sunny"}
+
+
+response = client.chat.completions.create(
+    model="openai:gpt-5-mini",
+    messages=[{"role": "user", "content": "Is it warm in Paris?"}],
+    tools=[get_weather],
+    max_turns=3,
+)
+print(response.choices[0].message.content)
+```
+
+The response keeps the earlier responses in `intermediate_responses`, and its
+first choice keeps the messages that the loop added to the conversation, ending
+with the final message, in `intermediate_messages`. If the model still calls
+tools in the last allowed response, that response comes back with its calls not
+run.
+
+Without `max_turns`, only the tools' definitions go to the model, and you run
+the calls with `genai.Tools`:
+
+```python
+tools = genai.Tools([get_weather])
+messages = [{"role": "user", "content": "Is it warm in Paris?"}]
+response = client.chat.completions.create(
+    model="openai:gpt-5-mini", messages=messages, tools=tools
+)
+message = response.choices[0].message
+messages += [message, *tools.execute_tool(message.tool_calls)]
+```
+
+`execute_tool` validates the arguments of every call before running any, and
+returns a tool message for each call, with the function's result as is if it
+is a string and as JSON otherwise; `aexecute_tool` does the same without
+blocking the event loop. Send `messages` again for the model's answer. Tools
+can also include tool definitions in the OpenAI format and a provider's own
+tools, such as Gemini's `{"google_search": {}}`, which go to the model as is.
+
+[Back to top](#readme-top)
+
+## Roadmap
+
+- [ ] Publish the package on PyPI.
+
+Track planned work and known problems in the [issue tracker][issues-url].
+
+[Back to top](#readme-top)
+
+## Contributing
+
+Use issues to discuss bugs and proposals. To submit a code change:
+
+1. Fork the repository.
+2. Create a branch: `git checkout -b feature/feature-name`.
+3. Make your changes, then run the checks from the repository root:
+   `uv sync` and `uv run pytest`.
+4. Commit your changes: `git commit -m "feat: Describe the change"`.
+5. Push your branch: `git push origin feature/feature-name`.
+6. Open a pull request describing the change and how you verified it.
+
+The live tests in `tests/integration` run only for the providers whose API keys
+are set. `GENAI_TEST_<PROVIDER>_MODEL`, such as `GENAI_TEST_OPENAI_MODEL`,
+overrides the model they use, and `uv run pytest -m "not integration"` leaves
+them out.
+
+To add a provider, add a module `src/genai/providers/<provider_key>.py` that
+defines one concrete `genai.Provider` subclass, and an extra for its SDK in
+`pyproject.toml`. The module's name is the provider key, and the client imports
+the module only when a request first names that provider.
+
+[Back to top](#readme-top)
+
+## Contact
+
+GameCrafters: [support@gamecrafters.io](mailto:support@gamecrafters.io)
+
+[Back to top](#readme-top)
+
+## License
+
+The project has no license yet.
+
+[Back to top](#readme-top)
+
+[python-shield]: https://img.shields.io/badge/python-3.14%2B-blue.svg?style=for-the-badge
+[issues-shield]: https://img.shields.io/github/issues/gamecrafters-io/gamecrafters-python.svg?style=for-the-badge
+[issues-url]: https://github.com/gamecrafters-io/gamecrafters-python/issues
