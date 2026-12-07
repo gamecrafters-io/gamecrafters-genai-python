@@ -410,6 +410,9 @@ openai = [
 
 [package.dev-dependencies]
 dev = [
+    { name = "anthropic" },
+    { name = "google-genai" },
+    { name = "openai" },
     { name = "pytest" },
     { name = "pytest-asyncio" },
     { name = "pytest-cov" },
@@ -429,6 +432,9 @@ provides-extras = ["openai", "deepseek", "anthropic", "gemini", "all"]
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "anthropic", specifier = ">=1.0.0" },
+    { name = "google-genai", specifier = ">=2.25.0" },
+    { name = "openai", specifier = ">=3.3.1" },
     { name = "pytest", specifier = ">=9.1.1" },
     { name = "pytest-asyncio" },
     { name = "pytest-cov" },

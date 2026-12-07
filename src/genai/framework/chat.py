@@ -39,11 +39,15 @@ class ChatCompletionMessageToolCall(pydantic.BaseModel):
         id: The ID that the tool message answering this call refers to.
         type: The type of the tool; only functions are supported.
         function: The function the model asked to call.
+        extra_content: Provider data that must go back with the call in
+            later requests, by provider, such as Gemini's thought signature
+            as `{"google": {"thought_signature": "<base64>"}}`.
     """
 
     id: str
     type: Literal["function"] = "function"
     function: Function
+    extra_content: dict[str, Any] | None = None
 
 
 class Message(pydantic.BaseModel):
@@ -191,12 +195,15 @@ class ChoiceDeltaToolCall(pydantic.BaseModel):
         id: The ID of the tool call, sent with the first fragment.
         type: The type of the tool, sent with the first fragment.
         function: The fragment of the function call.
+        extra_content: Provider data that must go back with the call, as in
+            `ChatCompletionMessageToolCall.extra_content`.
     """
 
     index: int
     id: str | None = None
     type: Literal["function"] | None = None
     function: ChoiceDeltaFunction | None = None
+    extra_content: dict[str, Any] | None = None
 
 
 class ChoiceDelta(pydantic.BaseModel):

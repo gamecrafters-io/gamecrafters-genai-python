@@ -184,7 +184,30 @@ def test_get_supported_providers_does_not_import_adapters():
 def test_get_supported_providers_scans_the_genai_providers_package():
     provider.ProviderFactory.get_supported_providers.cache_clear()
 
-    assert provider.ProviderFactory.get_supported_providers() == ()
+    assert provider.ProviderFactory.get_supported_providers() == (
+        "anthropic",
+        "deepseek",
+        "gemini",
+        "openai",
+    )
+
+
+@pytest.mark.parametrize(
+    ("provider_key", "class_name"),
+    [
+        ("anthropic", "AnthropicProvider"),
+        ("deepseek", "DeepSeekProvider"),
+        ("gemini", "GeminiProvider"),
+        ("openai", "OpenAIProvider"),
+    ],
+)
+def test_create_provider_loads_the_built_in_adapters(provider_key, class_name):
+    llm_provider = provider.ProviderFactory.create_provider(
+        provider_key, {"api_key": "test-key"}
+    )
+
+    assert type(llm_provider).__name__ == class_name
+    assert type(llm_provider).__module__ == f"genai.providers.{provider_key}"
 
 
 @pytest.mark.usefixtures("fake_adapters")
