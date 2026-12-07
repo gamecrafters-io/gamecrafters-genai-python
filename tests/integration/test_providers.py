@@ -120,3 +120,50 @@ def test_tool_call_round_trip(model):
 
     answer = final.choices[0].message.content.lower()
     assert "21" in answer or "sunny" in answer
+
+
+def get_weather(city: str) -> dict[str, str | int]:
+    """Returns the current weather in a city.
+
+    Args:
+        city: The city's name.
+    """
+    return {"city": city, "forecast": "sunny", "celsius": 21}
+
+
+@pytest.mark.parametrize("model", _MODELS)
+def test_tool_loop_answers(model):
+    response = genai.Client().chat.completions.create(
+        model=model,
+        messages=[
+            {
+                "role": "user",
+                "content": "Use the tool: what is the weather in Paris?",
+            }
+        ],
+        tools=[get_weather],
+        max_turns=3,
+    )
+
+    answer = response.choices[0].message.content.lower()
+    assert "21" in answer or "sunny" in answer
+    assert response.intermediate_responses
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("model", _MODELS)
+async def test_async_tool_loop_answers(model):
+    response = await genai.Client().chat.completions.acreate(
+        model=model,
+        messages=[
+            {
+                "role": "user",
+                "content": "Use the tool: what is the weather in Paris?",
+            }
+        ],
+        tools=[get_weather],
+        max_turns=3,
+    )
+
+    answer = response.choices[0].message.content.lower()
+    assert "21" in answer or "sunny" in answer

@@ -13,12 +13,43 @@ def _completion(model, content, reasoning_content=None):
     message = chat.Message(
         role="assistant", content=content, reasoning_content=reasoning_content
     )
+    return _response(model, message)
+
+
+def _response(model, message):
+    finish_reason = "tool_calls" if message.tool_calls else "stop"
     return chat.ChatCompletion(
         id="fake",
         created=0,
         model=model,
-        choices=[chat.Choice(index=0, message=message, finish_reason="stop")],
+        choices=[
+            chat.Choice(index=0, message=message, finish_reason=finish_reason)
+        ],
     )
+
+
+def _tool_call(call_id, name, arguments):
+    return chat.ChatCompletionMessageToolCall(
+        id=call_id, function=chat.Function(name=name, arguments=arguments)
+    )
+
+
+def _calls_tools(*tool_calls):
+    return chat.Message(role="assistant", tool_calls=list(tool_calls))
+
+
+def _role(message):
+    return message["role"] if isinstance(message, dict) else message.role
+
+
+def add(a: int, b: int) -> int:
+    """Adds two numbers."""
+    return a + b
+
+
+async def multiply(a: int, b: int) -> int:
+    """Multiplies two numbers."""
+    return a * b
 
 
 def _chunk(model, content):
@@ -33,20 +64,30 @@ def _chunk(model, content):
 
 
 class _FakeProvider(provider.Provider):
-    """Records its calls and answers with the content it was configured with."""
+    """Records its calls and answers as it was configured to.
 
-    def __init__(self, content="Hello!", reasoning_content=None):
+    It answers with its replies, one message per request, and then with its
+    content.
+    """
+
+    def __init__(self, content="Hello!", reasoning_content=None, replies=()):
         self.content = content
         self.reasoning_content = reasoning_content
+        self.replies = list(replies)
         self.calls = []
+
+    def _answer(self, model):
+        if self.replies:
+            return _response(model, self.replies.pop(0))
+        return _completion(model, self.content, self.reasoning_content)
 
     def chat_completions_create(self, model, messages, **kwargs):
         self.calls.append(("create", model, messages, kwargs))
-        return _completion(model, self.content, self.reasoning_content)
+        return self._answer(model)
 
     async def achat_completions_create(self, model, messages, **kwargs):
         self.calls.append(("acreate", model, messages, kwargs))
-        return _completion(model, self.content, self.reasoning_content)
+        return self._answer(model)
 
     def chat_completions_create_stream(self, model, messages, **kwargs):
         self.calls.append(("stream", model, messages, kwargs))
@@ -275,3 +316,207 @@ async def test_acreate_with_stream_returns_the_provider_async_stream(created):
     assert contents == ["Hello!"]
     [(_, fake)] = created
     assert fake.calls == [("astream", "m", [], {})]
+
+
+def test_create_with_tools_only_sends_their_definitions(created):
+    calls_tools = _calls_tools(_tool_call("call_1", "add", '{"a": 1, "b": 1}'))
+    client = genai.Client({"fake": {"replies": [calls_tools]}})
+    server_tool = {"google_search": {}}
+
+    response = client.chat.completions.create(
+        model="fake:m", messages=[], tools=[add, server_tool]
+    )
+
+    [(_, fake)] = created
+    assert fake.calls == [
+        (
+            "create",
+            "m",
+            [],
+            {"tools": [*genai.Tools([add]).definitions(), server_tool]},
+        )
+    ]
+    assert response.choices[0].message == calls_tools
+    assert response.intermediate_responses is None
+    assert response.choices[0].intermediate_messages is None
+
+
+def test_create_with_stream_sends_the_tool_definitions(created):
+    tools = genai.Tools([add])
+
+    list(
+        genai.Client().chat.completions.create(
+            model="fake:m", messages=[], stream=True, tools=tools
+        )
+    )
+
+    [(_, fake)] = created
+    assert fake.calls == [("stream", "m", [], {"tools": tools.definitions()})]
+
+
+def test_create_with_max_turns_runs_the_tool_calls_until_the_answer(created):
+    calls_tools = _calls_tools(
+        _tool_call("call_1", "add", '{"a": 2, "b": 3}'),
+        _tool_call("call_2", "multiply", '{"a": 2, "b": 5}'),
+    )
+    client = genai.Client(
+        {"fake": {"content": "5 and 10.", "replies": [calls_tools]}}
+    )
+    messages = [{"role": "user", "content": "What are 2 + 3 and 2 * 5?"}]
+
+    response = client.chat.completions.create(
+        model="fake:m",
+        messages=messages,
+        tools=[add, multiply],
+        max_turns=3,
+        temperature=0,
+    )
+
+    tool_messages = [
+        {
+            "role": "tool",
+            "tool_call_id": "call_1",
+            "name": "add",
+            "content": "5",
+        },
+        {
+            "role": "tool",
+            "tool_call_id": "call_2",
+            "name": "multiply",
+            "content": "10",
+        },
+    ]
+    [(_, fake)] = created
+    [first, second] = fake.calls
+    assert first[2] == messages
+    assert second[2] == [*messages, calls_tools, *tool_messages]
+    assert first[3] == second[3]
+    assert first[3] == {
+        "temperature": 0,
+        "tools": genai.Tools([add, multiply]).definitions(),
+    }
+    assert response.choices[0].message.content == "5 and 10."
+    assert response.choices[0].intermediate_messages == [
+        calls_tools,
+        *tool_messages,
+        response.choices[0].message,
+    ]
+    [earlier] = response.intermediate_responses
+    assert earlier.choices[0].message == calls_tools
+    assert messages == [
+        {"role": "user", "content": "What are 2 + 3 and 2 * 5?"}
+    ]
+
+
+@pytest.mark.parametrize("max_turns", [1, 2, 3])
+def test_create_stops_the_tool_loop_after_max_turns_requests(
+    created, max_turns
+):
+    calls_tools = _calls_tools(_tool_call("call_1", "add", '{"a": 1, "b": 1}'))
+    client = genai.Client({"fake": {"replies": [calls_tools] * 5}})
+
+    response = client.chat.completions.create(
+        model="fake:m", messages=[], tools=[add], max_turns=max_turns
+    )
+
+    [(_, fake)] = created
+    assert len(fake.calls) == max_turns
+    assert response.choices[0].finish_reason == "tool_calls"
+    assert len(response.intermediate_responses) == max_turns - 1
+    assert [
+        _role(message) for message in response.choices[0].intermediate_messages
+    ] == ["assistant", "tool"] * (max_turns - 1) + ["assistant"]
+
+
+def test_create_tool_loop_raises_for_a_call_it_cannot_run(created):
+    calls_tools = _calls_tools(_tool_call("call_1", "subtract", "{}"))
+    client = genai.Client({"fake": {"replies": [calls_tools]}})
+
+    with pytest.raises(ValueError, match="Cannot run tool 'subtract'"):
+        client.chat.completions.create(
+            model="fake:m", messages=[], tools=[add], max_turns=2
+        )
+
+    [(_, fake)] = created
+    assert len(fake.calls) == 1
+
+
+def test_create_ignores_max_turns_without_tools(created):
+    response = genai.Client().chat.completions.create(
+        model="fake:m", messages=[], max_turns=3
+    )
+
+    [(_, fake)] = created
+    assert fake.calls == [("create", "m", [], {})]
+    assert response.intermediate_responses is None
+
+
+def test_create_rejects_stream_with_max_turns(created):
+    with pytest.raises(
+        ValueError, match="stream=True cannot be combined with max_turns"
+    ):
+        genai.Client().chat.completions.create(
+            model="fake:m", messages=[], stream=True, tools=[add], max_turns=2
+        )
+
+    assert not created
+
+
+@pytest.mark.parametrize("max_turns", [0, -1])
+def test_create_rejects_max_turns_below_one(created, max_turns):
+    with pytest.raises(
+        ValueError, match=f"max_turns must be at least 1, got {max_turns}."
+    ):
+        genai.Client().chat.completions.create(
+            model="fake:m", messages=[], tools=[add], max_turns=max_turns
+        )
+
+    assert not created
+
+
+def test_create_rejects_a_tool_it_cannot_describe(created):
+    with pytest.raises(TypeError, match="needs a type annotation"):
+        genai.Client().chat.completions.create(
+            model="fake:m", messages=[], tools=[lambda city: city]
+        )
+
+    assert not created
+
+
+@pytest.mark.asyncio
+async def test_acreate_with_max_turns_awaits_the_tool_loop(created):
+    calls_tools = _calls_tools(
+        _tool_call("call_1", "add", '{"a": 2, "b": 3}'),
+        _tool_call("call_2", "multiply", '{"a": 2, "b": 5}'),
+    )
+    client = genai.Client(
+        {"fake": {"content": "5 and 10.", "replies": [calls_tools]}}
+    )
+
+    response = await client.chat.completions.acreate(
+        model="fake:m",
+        messages=[],
+        tools=genai.Tools([add, multiply]),
+        max_turns=2,
+    )
+
+    [(_, fake)] = created
+    assert [call[0] for call in fake.calls] == ["acreate", "acreate"]
+    assert [message["content"] for message in fake.calls[1][2][1:]] == [
+        "5",
+        "10",
+    ]
+    assert response.choices[0].message.content == "5 and 10."
+    assert len(response.choices[0].intermediate_messages) == 4
+
+
+@pytest.mark.asyncio
+async def test_acreate_rejects_stream_with_max_turns(created):
+    with pytest.raises(
+        ValueError, match="stream=True cannot be combined with max_turns"
+    ):
+        await genai.Client().chat.completions.acreate(
+            model="fake:m", messages=[], stream=True, tools=[add], max_turns=2
+        )
+
+    assert not created

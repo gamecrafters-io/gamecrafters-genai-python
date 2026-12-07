@@ -14,11 +14,15 @@ and returns them in the same format, whichever provider answered:
 
 Each provider's SDK is an optional extra, such as `gamecrafters-genai[openai]`,
 and is imported only when a client first uses that provider.
+
+`Tools` turns Python functions into tools that models can call, and runs the
+calls; given `max_turns`, a request runs them until the model answers.
 """
 
 from genai.client import Client
 from genai.framework.chat import ChatCompletion, ChatCompletionChunk, Message
 from genai.provider import LLMError, Provider, ProviderFactory
+from genai.utilities.tools import Tools
 
 __all__ = (
     "Client",
@@ -28,4 +32,5 @@ __all__ = (
     "Provider",
     "ProviderFactory",
     "LLMError",
+    "Tools",
 )
