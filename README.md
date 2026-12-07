@@ -14,9 +14,9 @@
   <p>
     <a href="#usage">Usage</a>
     &middot;
-    <a href="https://github.com/gamecrafters-io/gamecrafters-python/issues/new?labels=bug">Report a bug</a>
+    <a href="https://github.com/gamecrafters-io/gamecrafters-genai-python/issues/new?labels=bug">Report a bug</a>
     &middot;
-    <a href="https://github.com/gamecrafters-io/gamecrafters-python/issues/new?labels=enhancement">Suggest a feature</a>
+    <a href="https://github.com/gamecrafters-io/gamecrafters-genai-python/issues/new?labels=enhancement">Suggest a feature</a>
   </p>
 </div>
 
@@ -102,13 +102,13 @@ The package is not on PyPI yet, so install it from this repository.
    `deepseek`, `anthropic`, `gemini`, or `all` for every provider.
 
    ```sh
-   pip install "gamecrafters-genai[openai] @ git+https://github.com/gamecrafters-io/gamecrafters-python.git"
+   pip install "gamecrafters-genai[openai] @ git+https://github.com/gamecrafters-io/gamecrafters-genai-python.git"
    ```
 
    In a uv project, add it as a dependency instead:
 
    ```sh
-   uv add "gamecrafters-genai[openai] @ git+https://github.com/gamecrafters-io/gamecrafters-python.git"
+   uv add "gamecrafters-genai[openai] @ git+https://github.com/gamecrafters-io/gamecrafters-genai-python.git"
    ```
 
 2. Set the API keys of your providers in the environment.
@@ -313,5 +313,5 @@ The project has no license yet.
 [Back to top](#readme-top)
 
 [python-shield]: https://img.shields.io/badge/python-3.14%2B-blue.svg?style=for-the-badge
-[issues-shield]: https://img.shields.io/github/issues/gamecrafters-io/gamecrafters-python.svg?style=for-the-badge
-[issues-url]: https://github.com/gamecrafters-io/gamecrafters-python/issues
+[issues-shield]: https://img.shields.io/github/issues/gamecrafters-io/gamecrafters-genai-python.svg?style=for-the-badge
+[issues-url]: https://github.com/gamecrafters-io/gamecrafters-genai-python/issues
