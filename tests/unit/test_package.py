@@ -8,8 +8,7 @@ import genai
 # Runs in a fresh interpreter, where a meta path finder stands in for an
 # environment without the optional provider SDKs and records every attempt to
 # import one of them.
-_IMPORT_WITHOUT_PROVIDER_SDKS = textwrap.dedent(
-    """
+_IMPORT_WITHOUT_PROVIDER_SDKS = textwrap.dedent("""
     import importlib.abc
     import sys
 
@@ -23,7 +22,8 @@ _IMPORT_WITHOUT_PROVIDER_SDKS = textwrap.dedent(
                 name.startswith("google.genai")
             ):
                 attempted.append(name)
-                raise ModuleNotFoundError(f"No module named {name!r}", name=name)
+                message = f"No module named {name!r}"
+                raise ModuleNotFoundError(message, name=name)
             return None
 
 
@@ -31,8 +31,7 @@ _IMPORT_WITHOUT_PROVIDER_SDKS = textwrap.dedent(
     import genai
 
     sys.exit(f"import genai loaded {attempted}" if attempted else 0)
-    """
-)
+    """)
 
 
 def test_import_without_provider_sdks():
