@@ -21,7 +21,7 @@ Typical usage:
 
     client = genai.Client({"gemini": {"api_key": gemini_api_key}})
     response = client.chat.completions.create(
-        model="gemini:gemini-flash-latest",
+        model="gemini/gemini-flash-latest",
         messages=[{"role": "user", "content": "Hello!"}],
     )
 

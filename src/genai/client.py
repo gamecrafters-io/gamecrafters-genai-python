@@ -1,14 +1,14 @@
 """The client that routes chat completions to providers.
 
-A model is named as `"<provider>:<model>"`, such as `"openai:gpt-5-mini"`:
-the client creates the provider for the part before the first colon on first
+A model is named as `"<provider>/<model>"`, such as `"openai/gpt-5-mini"`:
+the client creates the provider for the part before the first slash on first
 use and passes it the rest as the model name.
 
 Typical usage:
 
     client = genai.Client({"openai": {"api_key": openai_api_key}})
     response = client.chat.completions.create(
-        model="openai:gpt-5-mini",
+        model="openai/gpt-5-mini",
         messages=[{"role": "user", "content": "Hello!"}],
     )
     print(response.choices[0].message.content)
@@ -17,7 +17,7 @@ Given Python functions as `tools` and a `max_turns`, a request runs the tool
 calls that the model makes until it answers:
 
     response = client.chat.completions.create(
-        model="openai:gpt-5-mini",
+        model="openai/gpt-5-mini",
         messages=[{"role": "user", "content": "Is it warm in Paris?"}],
         tools=[get_weather],
         max_turns=3,
@@ -123,18 +123,18 @@ class Client:
         requests share one instance.
 
         Args:
-            model: The model, as `"<provider>:<model>"`. Only the first colon
-                separates the two, so the model name can contain colons.
+            model: The model, as `"<provider>/<model>"`. Only the first slash
+                separates the two, so the model name can contain slashes.
 
         Raises:
-            ValueError: `model` does not have the `"<provider>:<model>"`
+            ValueError: `model` does not have the `"<provider>/<model>"`
                 format, or names an unsupported provider.
         """
-        provider_key, _, model_name = model.partition(":")
+        provider_key, _, model_name = model.partition("/")
         if not provider_key or not model_name:
             raise ValueError(
                 f"Invalid model {model!r}; expected the format"
-                " '<provider>:<model>', such as 'openai:gpt-5-mini'."
+                " '<provider>/<model>', such as 'openai/gpt-5-mini'."
             )
         _check_provider_key(provider_key)
         with self._lock:
@@ -231,7 +231,7 @@ class Completions:
         `reasoning_content` and the rest as its content.
 
         Args:
-            model: The model, as `"<provider>:<model>"`.
+            model: The model, as `"<provider>/<model>"`.
             messages: The conversation, as canonical messages or as dicts in
                 the OpenAI format. It is not modified.
             stream: Whether to stream the completion in chunks.

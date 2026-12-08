@@ -7,7 +7,7 @@ and returns them in the same format, whichever provider answered:
 
     client = genai.Client()
     response = client.chat.completions.create(
-        model="anthropic:claude-sonnet-4-5",
+        model="anthropic/claude-sonnet-4-5",
         messages=[{"role": "user", "content": "Hello!"}],
     )
     print(response.choices[0].message.content)

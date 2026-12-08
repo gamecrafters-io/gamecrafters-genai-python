@@ -17,7 +17,7 @@ Typical usage:
 
     client = genai.Client({"anthropic": {"api_key": anthropic_api_key}})
     response = client.chat.completions.create(
-        model="anthropic:claude-sonnet-4-5",
+        model="anthropic/claude-sonnet-4-5",
         messages=[{"role": "user", "content": "Hello!"}],
     )
 

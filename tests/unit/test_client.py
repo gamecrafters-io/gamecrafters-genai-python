@@ -124,7 +124,7 @@ def test_create_routes_the_model_to_its_provider(created):
     messages = [{"role": "user", "content": "Hi"}]
 
     response = genai.Client().chat.completions.create(
-        model="fake:fake-model", messages=messages, temperature=0.2
+        model="fake/fake-model", messages=messages, temperature=0.2
     )
 
     assert response.choices[0].message.content == "Hello!"
@@ -135,19 +135,21 @@ def test_create_routes_the_model_to_its_provider(created):
     ]
 
 
-def test_create_splits_the_model_at_the_first_colon(created):
+def test_create_splits_the_model_at_the_first_slash(created):
     genai.Client().chat.completions.create(
-        model="fake:org/model:v1", messages=[]
+        model="fake/org/model:v1", messages=[]
     )
 
     [(_, fake)] = created
     assert fake.calls[0][1] == "org/model:v1"
 
 
-@pytest.mark.parametrize("model", ["fake-model", ":fake-model", "fake:"])
+@pytest.mark.parametrize(
+    "model", ["fake-model", "fake:fake-model", "/fake-model", "fake/"]
+)
 def test_create_rejects_a_model_without_provider_and_name(created, model):
     with pytest.raises(
-        ValueError, match="expected the format '<provider>:<model>'"
+        ValueError, match="expected the format '<provider>/<model>'"
     ):
         genai.Client().chat.completions.create(model=model, messages=[])
 
@@ -162,7 +164,7 @@ def test_create_rejects_an_unsupported_provider(created):
             " fake, other."
         ),
     ):
-        genai.Client().chat.completions.create(model="nope:m", messages=[])
+        genai.Client().chat.completions.create(model="nope/m", messages=[])
 
     assert not created
 
@@ -170,9 +172,9 @@ def test_create_rejects_an_unsupported_provider(created):
 def test_client_creates_each_provider_once_with_its_config(created):
     client = genai.Client({"fake": {"content": "Configured."}})
 
-    first = client.chat.completions.create(model="fake:a", messages=[])
-    client.chat.completions.create(model="fake:b", messages=[])
-    client.chat.completions.create(model="other:c", messages=[])
+    first = client.chat.completions.create(model="fake/a", messages=[])
+    client.chat.completions.create(model="fake/b", messages=[])
+    client.chat.completions.create(model="other/c", messages=[])
 
     assert [provider_key for provider_key, _ in created] == ["fake", "other"]
     assert first.choices[0].message.content == "Configured."
@@ -187,7 +189,7 @@ def test_concurrent_first_requests_share_one_provider(created):
 
     def request(_):
         barrier.wait()
-        client.chat.completions.create(model="fake:m", messages=[])
+        client.chat.completions.create(model="fake/m", messages=[])
         return client.providers["fake"]
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=8) as executor:
@@ -200,10 +202,10 @@ def test_concurrent_first_requests_share_one_provider(created):
 
 def test_configure_recreates_the_provider_with_the_new_config(created):
     client = genai.Client({"fake": {"content": "Old."}})
-    client.chat.completions.create(model="fake:m", messages=[])
+    client.chat.completions.create(model="fake/m", messages=[])
 
     client.configure({"fake": {"content": "New."}})
-    response = client.chat.completions.create(model="fake:m", messages=[])
+    response = client.chat.completions.create(model="fake/m", messages=[])
 
     assert response.choices[0].message.content == "New."
     assert len(created) == 2
@@ -215,7 +217,7 @@ def test_client_copies_the_provider_configs():
     client = genai.Client(provider_configs)
 
     provider_configs["fake"]["content"] = "Changed."
-    response = client.chat.completions.create(model="fake:m", messages=[])
+    response = client.chat.completions.create(model="fake/m", messages=[])
 
     assert response.choices[0].message.content == "Original."
 
@@ -239,7 +241,7 @@ def test_create_moves_a_leading_think_block_into_reasoning_content():
         {"fake": {"content": "  <think>\nAdd 2 and 2.\n</think>\n\nIt is 4."}}
     )
 
-    response = client.chat.completions.create(model="fake:m", messages=[])
+    response = client.chat.completions.create(model="fake/m", messages=[])
 
     message = response.choices[0].message
     assert message.reasoning_content == "Add 2 and 2."
@@ -257,7 +259,7 @@ def test_create_keeps_reasoning_the_provider_returned():
         }
     )
 
-    response = client.chat.completions.create(model="fake:m", messages=[])
+    response = client.chat.completions.create(model="fake/m", messages=[])
 
     message = response.choices[0].message
     assert message.reasoning_content == "Add 2 and 2.\n\nThen check it."
@@ -272,7 +274,7 @@ def test_create_keeps_reasoning_the_provider_returned():
 def test_create_keeps_content_without_a_leading_think_block(content):
     client = genai.Client({"fake": {"content": content}})
 
-    response = client.chat.completions.create(model="fake:m", messages=[])
+    response = client.chat.completions.create(model="fake/m", messages=[])
 
     message = response.choices[0].message
     assert message.content == content
@@ -281,7 +283,7 @@ def test_create_keeps_content_without_a_leading_think_block(content):
 
 def test_create_with_stream_returns_the_provider_stream(created):
     stream = genai.Client().chat.completions.create(
-        model="fake:m", messages=[], stream=True, max_tokens=3
+        model="fake/m", messages=[], stream=True, max_tokens=3
     )
 
     chunks = list(stream)
@@ -296,7 +298,7 @@ async def test_acreate_awaits_the_provider(created):
     client = genai.Client({"fake": {"content": "<think>Hm.</think>Hi!"}})
 
     response = await client.chat.completions.acreate(
-        model="fake:m", messages=[], top_p=0.9
+        model="fake/m", messages=[], top_p=0.9
     )
 
     assert response.choices[0].message.content == "Hi!"
@@ -308,7 +310,7 @@ async def test_acreate_awaits_the_provider(created):
 @pytest.mark.asyncio
 async def test_acreate_with_stream_returns_the_provider_async_stream(created):
     stream = await genai.Client().chat.completions.acreate(
-        model="fake:m", messages=[], stream=True
+        model="fake/m", messages=[], stream=True
     )
 
     contents = [chunk.choices[0].delta.content async for chunk in stream]
@@ -324,7 +326,7 @@ def test_create_with_tools_only_sends_their_definitions(created):
     server_tool = {"google_search": {}}
 
     response = client.chat.completions.create(
-        model="fake:m", messages=[], tools=[add, server_tool]
+        model="fake/m", messages=[], tools=[add, server_tool]
     )
 
     [(_, fake)] = created
@@ -346,7 +348,7 @@ def test_create_with_stream_sends_the_tool_definitions(created):
 
     list(
         genai.Client().chat.completions.create(
-            model="fake:m", messages=[], stream=True, tools=tools
+            model="fake/m", messages=[], stream=True, tools=tools
         )
     )
 
@@ -365,7 +367,7 @@ def test_create_with_max_turns_runs_the_tool_calls_until_the_answer(created):
     messages = [{"role": "user", "content": "What are 2 + 3 and 2 * 5?"}]
 
     response = client.chat.completions.create(
-        model="fake:m",
+        model="fake/m",
         messages=messages,
         tools=[add, multiply],
         max_turns=3,
@@ -416,7 +418,7 @@ def test_create_stops_the_tool_loop_after_max_turns_requests(
     client = genai.Client({"fake": {"replies": [calls_tools] * 5}})
 
     response = client.chat.completions.create(
-        model="fake:m", messages=[], tools=[add], max_turns=max_turns
+        model="fake/m", messages=[], tools=[add], max_turns=max_turns
     )
 
     [(_, fake)] = created
@@ -434,7 +436,7 @@ def test_create_tool_loop_raises_for_a_call_it_cannot_run(created):
 
     with pytest.raises(ValueError, match="Cannot run tool 'subtract'"):
         client.chat.completions.create(
-            model="fake:m", messages=[], tools=[add], max_turns=2
+            model="fake/m", messages=[], tools=[add], max_turns=2
         )
 
     [(_, fake)] = created
@@ -443,7 +445,7 @@ def test_create_tool_loop_raises_for_a_call_it_cannot_run(created):
 
 def test_create_ignores_max_turns_without_tools(created):
     response = genai.Client().chat.completions.create(
-        model="fake:m", messages=[], max_turns=3
+        model="fake/m", messages=[], max_turns=3
     )
 
     [(_, fake)] = created
@@ -456,7 +458,7 @@ def test_create_rejects_stream_with_max_turns(created):
         ValueError, match="stream=True cannot be combined with max_turns"
     ):
         genai.Client().chat.completions.create(
-            model="fake:m", messages=[], stream=True, tools=[add], max_turns=2
+            model="fake/m", messages=[], stream=True, tools=[add], max_turns=2
         )
 
     assert not created
@@ -468,7 +470,7 @@ def test_create_rejects_max_turns_below_one(created, max_turns):
         ValueError, match=f"max_turns must be at least 1, got {max_turns}."
     ):
         genai.Client().chat.completions.create(
-            model="fake:m", messages=[], tools=[add], max_turns=max_turns
+            model="fake/m", messages=[], tools=[add], max_turns=max_turns
         )
 
     assert not created
@@ -477,7 +479,7 @@ def test_create_rejects_max_turns_below_one(created, max_turns):
 def test_create_rejects_a_tool_it_cannot_describe(created):
     with pytest.raises(TypeError, match="needs a type annotation"):
         genai.Client().chat.completions.create(
-            model="fake:m", messages=[], tools=[lambda city: city]
+            model="fake/m", messages=[], tools=[lambda city: city]
         )
 
     assert not created
@@ -494,7 +496,7 @@ async def test_acreate_with_max_turns_awaits_the_tool_loop(created):
     )
 
     response = await client.chat.completions.acreate(
-        model="fake:m",
+        model="fake/m",
         messages=[],
         tools=genai.Tools([add, multiply]),
         max_turns=2,
@@ -516,7 +518,7 @@ async def test_acreate_rejects_stream_with_max_turns(created):
         ValueError, match="stream=True cannot be combined with max_turns"
     ):
         await genai.Client().chat.completions.acreate(
-            model="fake:m", messages=[], stream=True, tools=[add], max_turns=2
+            model="fake/m", messages=[], stream=True, tools=[add], max_turns=2
         )
 
     assert not created

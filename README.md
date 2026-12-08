@@ -58,7 +58,7 @@
 
 `gamecrafters-genai` sends chat completion requests to several LLM providers
 through one client. You write each request in OpenAI's chat completions format
-and name its model as `<provider>:<model>`, such as `openai:gpt-5-mini`; the
+and name its model as `<provider>/<model>`, such as `openai/gpt-5-mini`; the
 client translates the request for that provider and returns the answer in the
 same format, whichever provider gave it. Switching providers is a matter of
 changing the model name.
@@ -131,7 +131,7 @@ import genai
 
 client = genai.Client()
 response = client.chat.completions.create(
-    model="openai:gpt-5-mini",
+    model="openai/gpt-5-mini",
     messages=[{"role": "user", "content": "Hello!"}],
 )
 print(response.choices[0].message.content)
@@ -139,7 +139,7 @@ print(response.choices[0].message.content)
 
 This prints the model's answer, such as `Hello! How can I help you today?`. To
 ask another provider, change the model, such as to
-`anthropic:claude-sonnet-5-5`. Messages can be dicts in the OpenAI format or
+`anthropic/claude-sonnet-5-5`. Messages can be dicts in the OpenAI format or
 `genai.Message` objects, and request parameters in the OpenAI format, such as
 `temperature` and `max_tokens`, go in as keyword arguments. The response is a
 `genai.ChatCompletion` in the OpenAI format.
@@ -178,7 +178,7 @@ each a `genai.ChatCompletionChunk` in the OpenAI format:
 
 ```python
 stream = client.chat.completions.create(
-    model="openai:gpt-5-mini",
+    model="openai/gpt-5-mini",
     messages=[{"role": "user", "content": "Tell me a story."}],
     stream=True,
 )
@@ -202,7 +202,7 @@ import genai
 async def main():
     client = genai.Client()
     response = await client.chat.completions.acreate(
-        model="openai:gpt-5-mini",
+        model="openai/gpt-5-mini",
         messages=[{"role": "user", "content": "Hello!"}],
     )
     print(response.choices[0].message.content)
@@ -232,7 +232,7 @@ def get_weather(city: str, days: int = 1) -> dict[str, object]:
 
 
 response = client.chat.completions.create(
-    model="openai:gpt-5-mini",
+    model="openai/gpt-5-mini",
     messages=[{"role": "user", "content": "Is it warm in Paris?"}],
     tools=[get_weather],
     max_turns=3,
@@ -253,7 +253,7 @@ the calls with `genai.Tools`:
 tools = genai.Tools([get_weather])
 messages = [{"role": "user", "content": "Is it warm in Paris?"}]
 response = client.chat.completions.create(
-    model="openai:gpt-5-mini", messages=messages, tools=tools
+    model="openai/gpt-5-mini", messages=messages, tools=tools
 )
 message = response.choices[0].message
 messages += [message, *tools.execute_tool(message.tool_calls)]

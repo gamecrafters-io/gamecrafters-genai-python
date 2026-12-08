@@ -37,7 +37,7 @@ def _models():
         has_key = any(os.environ.get(variable) for variable in variables)
         models.append(
             pytest.param(
-                f"{provider_key}:{model}",
+                f"{provider_key}/{model}",
                 id=provider_key,
                 marks=pytest.mark.skipif(
                     not has_key, reason=f"{' or '.join(variables)} is not set"

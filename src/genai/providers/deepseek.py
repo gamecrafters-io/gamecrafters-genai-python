@@ -8,7 +8,7 @@ Typical usage:
 
     client = genai.Client({"deepseek": {"api_key": deepseek_api_key}})
     response = client.chat.completions.create(
-        model="deepseek:deepseek-flash",
+        model="deepseek/deepseek-flash",
         messages=[{"role": "user", "content": "Hello!"}],
     )
 

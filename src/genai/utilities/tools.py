@@ -13,7 +13,7 @@ Typical usage:
 
     tools = genai.Tools([get_weather])
     response = client.chat.completions.create(
-        model="openai:gpt-5-mini", messages=messages, tools=tools
+        model="openai/gpt-5-mini", messages=messages, tools=tools
     )
     message = response.choices[0].message
     messages += [message, *tools.execute_tool(message.tool_calls)]

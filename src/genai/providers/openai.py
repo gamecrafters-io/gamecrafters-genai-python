@@ -7,7 +7,7 @@ Typical usage:
 
     client = genai.Client({"openai": {"api_key": openai_api_key}})
     response = client.chat.completions.create(
-        model="openai:gpt-5-mini",
+        model="openai/gpt-5-mini",
         messages=[{"role": "user", "content": "Hello!"}],
     )
 
