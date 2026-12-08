@@ -67,7 +67,7 @@ class Provider(abc.ABC):
             The completion, in the canonical format.
 
         Raises:
-            LLMError: The provider failed to create the completion.
+            GenAIError: The provider failed to create the completion.
         """
 
     async def achat_completions_create(
@@ -104,11 +104,11 @@ class Provider(abc.ABC):
             An iterator over the chunks of the completion, in order.
 
         Raises:
-            LLMError: The provider does not support streaming, or failed to
+            GenAIError: The provider does not support streaming, or failed to
                 stream the completion.
         """
         del model, messages, kwargs  # Unused by the default.
-        raise errors.LLMError(
+        raise errors.GenAIError(
             f"{type(self).__name__} does not support streaming chat"
             " completions."
         )

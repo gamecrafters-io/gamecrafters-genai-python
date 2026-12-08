@@ -149,7 +149,7 @@ def test_create_wraps_sdk_errors(llm_provider):
     _use_fake_completions(llm_provider, error)
 
     with pytest.raises(
-        errors.LLMError, match="The OpenAI request failed: Rate limit"
+        errors.GenAIError, match="The OpenAI request failed: Rate limit"
     ) as raised:
         llm_provider.chat_completions_create("gpt-test", [])
 
@@ -184,7 +184,7 @@ def test_stream_wraps_errors_raised_while_streaming(llm_provider):
     chunks = llm_provider.chat_completions_create_stream("gpt-test", [])
 
     assert next(chunks).choices[0].delta.content == "Hel"
-    with pytest.raises(errors.LLMError, match="Connection lost."):
+    with pytest.raises(errors.GenAIError, match="Connection lost."):
         next(chunks)
     assert stream.closed
 
@@ -228,7 +228,7 @@ def test_provider_without_api_key_raises_llm_error(monkeypatch):
     monkeypatch.delenv("OPENAI_ADMIN_KEY", raising=False)
 
     with pytest.raises(
-        errors.LLMError, match="Could not create the OpenAI client"
+        errors.GenAIError, match="Could not create the OpenAI client"
     ):
         openai_provider.OpenAIProvider()
 

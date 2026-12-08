@@ -17,5 +17,5 @@ from genai import errors
 def test_errors_name_the_provider_and_the_sdk_error(build, message):
     error = build("DeepSeek", TimeoutError("Timed out."))
 
-    assert isinstance(error, errors.LLMError)
+    assert isinstance(error, errors.GenAIError)
     assert str(error) == message

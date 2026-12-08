@@ -573,7 +573,7 @@ def test_create_wraps_api_errors(llm_provider):
     _use_fake_models(llm_provider, error)
 
     with pytest.raises(
-        errors.LLMError, match="The Google request failed"
+        errors.GenAIError, match="The Google request failed"
     ) as raised:
         llm_provider.chat_completions_create("gemini-test", [])
 
@@ -645,7 +645,7 @@ def test_provider_without_api_key_raises_llm_error(monkeypatch):
         monkeypatch.delenv(variable, raising=False)
 
     with pytest.raises(
-        errors.LLMError, match="Could not create the Google client"
+        errors.GenAIError, match="Could not create the Google client"
     ):
         google_provider.GoogleProvider()
 

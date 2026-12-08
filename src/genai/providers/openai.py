@@ -45,7 +45,7 @@ class OpenAIProvider(provider.Provider):
                 `api_key`, `timeout`, and `max_retries`, for both clients.
 
         Raises:
-            LLMError: The SDK rejected the configuration, such as when no API
+            GenAIError: The SDK rejected the configuration, such as when no API
                 key is set.
         """
         try:

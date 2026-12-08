@@ -42,7 +42,7 @@ class DeepSeekProvider(openai_provider.OpenAIProvider):
                 else the DeepSeek API, `api_key`, and `timeout`.
 
         Raises:
-            LLMError: Neither `api_key` nor `DEEPSEEK_API_KEY` is set.
+            GenAIError: Neither `api_key` nor `DEEPSEEK_API_KEY` is set.
         """
         # A base URL of None would make the SDK send the DeepSeek key to
         # OPENAI_BASE_URL or OpenAI instead.
@@ -56,7 +56,7 @@ class DeepSeekProvider(openai_provider.OpenAIProvider):
             )
         # Without a key, the SDK would send OPENAI_API_KEY to DeepSeek.
         if not config["api_key"]:
-            raise errors.LLMError(
+            raise errors.GenAIError(
                 "No DeepSeek API key: set `api_key` in the provider config or"
                 " the DEEPSEEK_API_KEY environment variable."
             )

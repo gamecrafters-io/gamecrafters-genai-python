@@ -80,7 +80,7 @@ def test_provider_never_falls_back_to_the_openai_key(monkeypatch):
     monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
     monkeypatch.setenv("OPENAI_API_KEY", "openai-key")
 
-    with pytest.raises(errors.LLMError, match="No DeepSeek API key"):
+    with pytest.raises(errors.GenAIError, match="No DeepSeek API key"):
         deepseek.DeepSeekProvider()
 
 
@@ -128,5 +128,5 @@ def test_errors_name_deepseek():
     llm_provider = deepseek.DeepSeekProvider(api_key="test-key")
     _use_fake_completions(llm_provider, openai.OpenAIError("Bad request."))
 
-    with pytest.raises(errors.LLMError, match="The DeepSeek request failed"):
+    with pytest.raises(errors.GenAIError, match="The DeepSeek request failed"):
         llm_provider.chat_completions_create("deepseek-flash", [])

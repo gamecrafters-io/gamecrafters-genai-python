@@ -336,7 +336,7 @@ class GoogleProvider(provider.Provider):
                 and `http_options`.
 
         Raises:
-            LLMError: The SDK rejected the configuration, such as when no API
+            GenAIError: The SDK rejected the configuration, such as when no API
                 key is set.
         """
         try:

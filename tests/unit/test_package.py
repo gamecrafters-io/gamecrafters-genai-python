@@ -62,7 +62,7 @@ def test_package_exports_the_public_api():
         "ChatCompletionChunk",
         "Provider",
         "ProviderFactory",
-        "LLMError",
+        "GenAIError",
         "Tools",
         "FunctionTool",
         "tool",
@@ -73,7 +73,7 @@ def test_package_exports_the_public_api():
     assert genai.ChatCompletionChunk is chat.ChatCompletionChunk
     assert genai.Provider is provider.Provider
     assert genai.ProviderFactory is provider.ProviderFactory
-    assert genai.LLMError is errors.LLMError
+    assert genai.GenAIError is errors.GenAIError
     assert genai.Tools is tooling.Tools
     assert genai.FunctionTool is tooling.FunctionTool
     assert genai.tool is tooling.tool

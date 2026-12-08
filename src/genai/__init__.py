@@ -22,7 +22,7 @@ its own name and description or under ones that it gives.
 """
 
 from genai.client import Client
-from genai.errors import LLMError
+from genai.errors import GenAIError
 from genai.framework.chat import ChatCompletion, ChatCompletionChunk, Message
 from genai.provider import Provider, ProviderFactory
 from genai.utilities.tooling import FunctionTool, Tools, tool
@@ -34,7 +34,7 @@ __all__ = (
     "ChatCompletionChunk",
     "Provider",
     "ProviderFactory",
-    "LLMError",
+    "GenAIError",
     "Tools",
     "FunctionTool",
     "tool",

@@ -257,7 +257,7 @@ class Completions:
                 exception that a tool raises propagates too.
             TypeError: A tool cannot be described to the model.
             ImportError: The provider's SDK is not installed.
-            LLMError: The provider failed to create the completion.
+            GenAIError: The provider failed to create the completion.
         """
         _check_max_turns(max_turns, stream)
         if tools is not None:
