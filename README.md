@@ -8,15 +8,17 @@
     Gemini, in the OpenAI format, with Python functions as tools.
   </p>
 
-[![Python][python-shield]](#prerequisites)
+[![PyPI][pypi-shield]][pypi-url]
+[![Python][python-shield]][pypi-url]
 [![Issues][issues-shield]][issues-url]
+[![License][license-shield]][pypi-url]
 
   <p>
     <a href="#usage">Usage</a>
     &middot;
-    <a href="https://github.com/gamecrafters-io/gamecrafters-genai-python/issues/new?labels=bug">Report a bug</a>
+    <a href="https://github.com/gamecrafters-io/gamecrafters-genai-python/issues/new">Report a bug</a>
     &middot;
-    <a href="https://github.com/gamecrafters-io/gamecrafters-genai-python/issues/new?labels=enhancement">Suggest a feature</a>
+    <a href="https://github.com/gamecrafters-io/gamecrafters-genai-python/issues/new">Suggest a feature</a>
   </p>
 </div>
 
@@ -96,19 +98,17 @@ Key features:
 
 ### Installation
 
-The package is not on PyPI yet, so install it from this repository.
-
 1. Install the package with the extra of each provider you use: `openai`,
    `deepseek`, `anthropic`, `gemini`, or `all` for every provider.
 
    ```sh
-   pip install "gamecrafters-genai[openai] @ git+https://github.com/gamecrafters-io/gamecrafters-genai-python.git"
+   pip install "gamecrafters-genai[openai]"
    ```
 
    In a uv project, add it as a dependency instead:
 
    ```sh
-   uv add "gamecrafters-genai[openai] @ git+https://github.com/gamecrafters-io/gamecrafters-genai-python.git"
+   uv add "gamecrafters-genai[openai]"
    ```
 
 2. Set the API keys of your providers in the environment.
@@ -270,8 +270,6 @@ tools, such as Gemini's `{"google_search": {}}`, which go to the model as is.
 
 ## Roadmap
 
-- [ ] Publish the package on PyPI.
-
 Track planned work and known problems in the [issue tracker][issues-url].
 
 [Back to top](#readme-top)
@@ -308,10 +306,13 @@ GameCrafters: [support@gamecrafters.io](mailto:support@gamecrafters.io)
 
 ## License
 
-The project has no license yet.
+This project is licensed under the MIT License.
 
 [Back to top](#readme-top)
 
-[python-shield]: https://img.shields.io/badge/python-3.14%2B-blue.svg?style=for-the-badge
+[pypi-shield]: https://img.shields.io/pypi/v/gamecrafters-genai.svg?style=for-the-badge
+[pypi-url]: https://pypi.org/project/gamecrafters-genai/
+[python-shield]: https://img.shields.io/pypi/pyversions/gamecrafters-genai.svg?style=for-the-badge
 [issues-shield]: https://img.shields.io/github/issues/gamecrafters-io/gamecrafters-genai-python.svg?style=for-the-badge
 [issues-url]: https://github.com/gamecrafters-io/gamecrafters-genai-python/issues
+[license-shield]: https://img.shields.io/pypi/l/gamecrafters-genai.svg?style=for-the-badge
