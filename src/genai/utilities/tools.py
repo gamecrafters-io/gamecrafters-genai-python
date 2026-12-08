@@ -18,6 +18,13 @@ Typical usage:
     message = response.choices[0].message
     messages += [message, *tools.execute_tool(message.tool_calls)]
 
+The `tool` decorator describes a function as a tool where it is defined, and
+can give the tool another name or description than the function's:
+
+    @genai.tool(name="get_forecast", description="Returns a forecast.")
+    def get_weather(city: str, days: int = 1) -> dict[str, Any]:
+        ...
+
 `Completions.create` takes the same tools and, given `max_turns`, runs the
 tool calls itself until the model answers.
 """
@@ -26,8 +33,9 @@ import asyncio
 import collections.abc
 import copy
 import dataclasses
+import functools
 import inspect
-from typing import Any, TypeAlias
+from typing import Any, TypeAlias, overload
 
 import docstring_parser
 import pydantic
@@ -35,8 +43,8 @@ import pydantic
 from genai.framework import chat
 from genai.framework import converter
 
-# A tool: a Python function to describe and run, or a tool definition to send
-# to the model as is.
+# A tool: a Python function to describe and run, such as a `FunctionTool`, or
+# a tool definition to send to the model as is.
 Tool: TypeAlias = (
     collections.abc.Callable[..., Any] | collections.abc.Mapping[str, Any]
 )
@@ -112,6 +120,141 @@ class _Call:
     arguments: dict[str, Any]
 
 
+class FunctionTool[**Params, Result]:
+    """A Python function that models can call, described once as a tool.
+
+    The `tool` decorator makes one. It still runs as the function: it keeps
+    the function's name, docstring, and signature, and calling it calls the
+    function with the arguments as given. `Tools`, and the `tools` of a
+    request, take it as they take a function, under the name and description
+    that `tool` gave it.
+    """
+
+    def __init__(
+        self,
+        function: collections.abc.Callable[Params, Result],
+        *,
+        name: str | None = None,
+        description: str | None = None,
+    ):
+        """Describes a function as a tool.
+
+        Args:
+            function: The function, sync or async.
+            name: The name that the model calls the tool by, in place of the
+                function's name.
+            description: What the tool does, for the model, in place of the
+                description in the function's docstring.
+
+        Raises:
+            TypeError: `function` is not callable, the tool has no name, or
+                the function's parameters cannot be described, such as a
+                parameter without a type annotation.
+        """
+        if not callable(function):
+            raise TypeError(
+                f"A tool must be a function, got {function!r}. To name a"
+                " tool, use tool(name=...)."
+            )
+        functools.update_wrapper(self, function)
+        self._function = _describe_function(
+            function, name=name, description=description
+        )
+        if inspect.iscoroutinefunction(function):
+            # Lets inspect.iscoroutinefunction() tell that the tool is async.
+            inspect.markcoroutinefunction(self)
+
+    @property
+    def name(self) -> str:
+        """The name that the model calls the tool by."""
+        return self._function.name
+
+    def definition(self) -> dict[str, Any]:
+        """Returns the tool definition to send to the model.
+
+        Returns:
+            A copy of the definition in the OpenAI format.
+        """
+        return copy.deepcopy(self._function.definition)
+
+    def __call__(self, *args: Params.args, **kwargs: Params.kwargs) -> Result:
+        """Calls the function with the arguments as given, unvalidated."""
+        return self._function.function(*args, **kwargs)
+
+    def __repr__(self) -> str:
+        return f"<FunctionTool {self.name!r}>"
+
+
+@overload
+def tool[**Params, Result](
+    function: collections.abc.Callable[Params, Result],
+    /,
+    *,
+    name: str | None = None,
+    description: str | None = None,
+) -> FunctionTool[Params, Result]: ...
+
+
+@overload
+def tool[**Params, Result](
+    *, name: str | None = None, description: str | None = None
+) -> collections.abc.Callable[
+    [collections.abc.Callable[Params, Result]], FunctionTool[Params, Result]
+]: ...
+
+
+def tool(
+    function: collections.abc.Callable[..., Any] | None = None,
+    /,
+    *,
+    name: str | None = None,
+    description: str | None = None,
+) -> (
+    FunctionTool[..., Any]
+    | collections.abc.Callable[
+        [collections.abc.Callable[..., Any]], FunctionTool[..., Any]
+    ]
+):
+    """Describes a function as a tool that models can call.
+
+    Decorate a function with `@tool`, or with `@tool(name=..., description=...)`
+    to give the tool another name or description than the function's:
+
+        @genai.tool(name="get_forecast", description="Returns a forecast.")
+        def get_weather(city: str, days: int = 1) -> dict[str, Any]:
+            ...
+
+    The function is described at once, so one that cannot be a tool raises
+    where it is defined rather than on the first request. Without the
+    decorator syntax, `tool(function, name=...)` does the same.
+
+    Args:
+        function: The function, sync or async. Without it, `tool` returns a
+            decorator that applies the name and description.
+        name: The name that the model calls the tool by, in place of the
+            function's name.
+        description: What the tool does, for the model, in place of the
+            description in the function's docstring.
+
+    Returns:
+        The `FunctionTool` of the function, or without a function, a
+        decorator that makes one.
+
+    Raises:
+        TypeError: The function cannot be described as a tool, such as when
+            a parameter has no type annotation.
+    """
+
+    def decorate(
+        function: collections.abc.Callable[..., Any],
+    ) -> FunctionTool[..., Any]:
+        return FunctionTool(function, name=name, description=description)
+
+    if function is None:
+        return decorate
+    return decorate(function)
+
+
 class Tools:
     """Tools that models can call: Python functions and tool definitions.
 
@@ -119,7 +262,9 @@ class Tools:
     function. Each parameter needs a type annotation, which can be any type
     that pydantic validates, such as `int`, `list[str]`, `Literal["a", "b"]`,
     or a pydantic model, and a parameter with a default value is optional.
-    The docstring gives the descriptions of the tool and its parameters.
+    The docstring gives the descriptions of the tool and its parameters. A
+    `FunctionTool`, which the `tool` decorator makes, keeps the name and
+    description that `tool` gave it.
 
     A tool definition is a mapping in the OpenAI format, such as
     `{"type": "function", "function": {"name": ..., "parameters": ...}}`, or a
@@ -131,8 +276,8 @@ class Tools:
         """Initializes the tools.
 
         Args:
-            tools: The Python functions and tool definitions, in the order to
-                present them to the model.
+            tools: The Python functions, including `FunctionTool`s, and tool
+                definitions, in the order to present them to the model.
 
         Raises:
             TypeError: A tool is neither callable nor a mapping, or a
@@ -146,7 +291,10 @@ class Tools:
         names: set[str] = set()
         for tool in tools:
             function = None
-            if isinstance(tool, collections.abc.Mapping):
+            if isinstance(tool, FunctionTool):
+                function = tool._function
+                definition = function.definition
+            elif isinstance(tool, collections.abc.Mapping):
                 definition = copy.deepcopy(dict(tool))
             elif callable(tool):
                 function = _describe_function(tool)
@@ -245,16 +393,28 @@ class Tools:
 
 def _describe_function(
     function: collections.abc.Callable[..., Any],
+    *,
+    name: str | None = None,
+    description: str | None = None,
 ) -> _Function:
     """Describes a Python function as a function tool.
 
+    Args:
+        function: The function.
+        name: The name of the tool, in place of the function's name.
+        description: The description of the tool, in place of the one in the
+            function's docstring.
+
     Raises:
-        TypeError: The function has no name, or its parameters cannot be
-            described.
+        TypeError: The tool has no name, or the function's parameters cannot
+            be described.
     """
-    name = getattr(function, "__name__", None)
+    if name is None:
+        name = getattr(function, "__name__", None)
     if not name:
-        raise TypeError(f"Tool {function!r} has no __name__ to name it by.")
+        raise TypeError(
+            f"Tool {function!r} has no name: give it one with tool(name=...)."
+        )
     docstring = docstring_parser.parse(inspect.getdoc(function) or "")
     descriptions = {
         parameter.arg_name: parameter.description
@@ -269,11 +429,15 @@ def _describe_function(
     }
     arguments_model = pydantic.create_model(f"{name}_arguments", **fields)
     definition: dict[str, Any] = {"name": name}
-    description = "\n\n".join(
-        text
-        for text in (docstring.short_description, docstring.long_description)
-        if text
-    )
+    if description is None:
+        description = "\n\n".join(
+            text
+            for text in (
+                docstring.short_description,
+                docstring.long_description,
+            )
+            if text
+        )
     if description:
         definition["description"] = description
     definition["parameters"] = _normalize_schema(

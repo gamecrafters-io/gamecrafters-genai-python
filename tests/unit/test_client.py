@@ -410,6 +410,31 @@ def test_create_with_max_turns_runs_the_tool_calls_until_the_answer(created):
     ]
 
 
+def test_create_tool_loop_runs_a_function_tool_by_its_name(created):
+    sum_tool = genai.tool(add, name="sum", description="Sums two numbers.")
+    calls_tools = _calls_tools(_tool_call("call_1", "sum", '{"a": 2, "b": 3}'))
+    client = genai.Client({"fake": {"content": "5.", "replies": [calls_tools]}})
+
+    response = client.chat.completions.create(
+        model="fake/m", messages=[], tools=[sum_tool], max_turns=2
+    )
+
+    [(_, fake)] = created
+    [first, second] = fake.calls
+    assert first[3] == {"tools": [sum_tool.definition()]}
+    assert sum_tool.definition()["function"]["name"] == "sum"
+    assert second[2] == [
+        calls_tools,
+        {
+            "role": "tool",
+            "tool_call_id": "call_1",
+            "name": "sum",
+            "content": "5",
+        },
+    ]
+    assert response.choices[0].message.content == "5."
+
+
 @pytest.mark.parametrize("max_turns", [1, 2, 3])
 def test_create_stops_the_tool_loop_after_max_turns_requests(
     created, max_turns

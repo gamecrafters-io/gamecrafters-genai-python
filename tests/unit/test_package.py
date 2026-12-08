@@ -63,6 +63,8 @@ def test_package_exports_the_public_api():
         "ProviderFactory",
         "LLMError",
         "Tools",
+        "FunctionTool",
+        "tool",
     )
     assert genai.Client is client.Client
     assert genai.Message is chat.Message
@@ -72,3 +74,5 @@ def test_package_exports_the_public_api():
     assert genai.ProviderFactory is provider.ProviderFactory
     assert genai.LLMError is provider.LLMError
     assert genai.Tools is tools.Tools
+    assert genai.FunctionTool is tools.FunctionTool
+    assert genai.tool is tools.tool

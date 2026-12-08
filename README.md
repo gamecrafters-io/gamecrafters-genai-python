@@ -70,8 +70,9 @@ Key features:
 - Each provider's SDK is an optional extra, imported only when a request first
   uses that provider.
 - Streaming with `stream=True`, and async requests with `acreate`.
-- Tools from plain Python functions: type annotations and docstrings describe
-  them to the model, and pydantic validates the arguments of each call.
+- Tools from Python functions, with an optional `@genai.tool` decorator: type
+  annotations and docstrings describe them to the model, and pydantic
+  validates the arguments of each call.
 - An automatic tool loop: given `max_turns`, a request runs the tool calls that
   the model makes and sends back the results until the model answers.
 - The model's reasoning, where the provider returns it, in the message's
@@ -270,6 +271,22 @@ first choice keeps the messages that the loop added to the conversation, ending
 with the final message, in `intermediate_messages`. If the model still calls
 tools in the last allowed response, that response comes back with its calls not
 run.
+
+To describe a function as a tool where you define it, decorate it with
+`@genai.tool`, or with `@genai.tool(name=..., description=...)` to give the
+tool another name or description than the function's:
+
+```python
+@genai.tool(name="get_local_time", description="Returns the time in a city.")
+def get_time(city: str) -> str:
+    return "12:00"
+```
+
+A function that cannot be a tool, such as one with a parameter that has no
+type annotation, then raises a `TypeError` where it is defined rather than on
+the first request. The decorated function still runs when called directly,
+goes into `tools` like any function, and gives its tool definition with
+`get_time.definition()`.
 
 Without `max_turns`, only the tools' definitions go to the model, and you run
 the calls with `genai.Tools`:

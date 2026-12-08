@@ -16,13 +16,15 @@ Each provider's SDK is an optional extra, such as `gamecrafters-genai[openai]`,
 and is imported only when a client first uses that provider.
 
 `Tools` turns Python functions into tools that models can call, and runs the
-calls; given `max_turns`, a request runs them until the model answers.
+calls; given `max_turns`, a request runs them until the model answers. The
+`tool` decorator makes a function a `FunctionTool` where it is defined, under
+its own name and description or under ones that it gives.
 """
 
 from genai.client import Client
 from genai.framework.chat import ChatCompletion, ChatCompletionChunk, Message
 from genai.provider import LLMError, Provider, ProviderFactory
-from genai.utilities.tools import Tools
+from genai.utilities.tools import FunctionTool, Tools, tool
 
 __all__ = (
     "Client",
@@ -33,4 +35,6 @@ __all__ = (
     "ProviderFactory",
     "LLMError",
     "Tools",
+    "FunctionTool",
+    "tool",
 )

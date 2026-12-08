@@ -1,6 +1,8 @@
 import asyncio
 import datetime
 import enum
+import inspect
+import re
 import threading
 from typing import Annotated, Any, Literal
 
@@ -297,6 +299,166 @@ def test_tools_reject_two_tools_with_the_same_name():
         ValueError, match="More than one tool is named 'get_weather'."
     ):
         genai_tools.Tools([get_weather, definition])
+
+
+@pytest.mark.parametrize(
+    "decorate", [genai_tools.tool, genai_tools.tool()], ids=["bare", "called"]
+)
+def test_tool_describes_a_function_as_tools_do(decorate):
+    function_tool = decorate(get_weather)
+
+    assert isinstance(function_tool, genai_tools.FunctionTool)
+    assert function_tool.name == "get_weather"
+    assert function_tool.definition() == (
+        genai_tools.Tools([get_weather]).definitions()[0]
+    )
+
+
+def test_tool_still_runs_as_the_function():
+    @genai_tools.tool
+    def get_time(zone: str = "UTC") -> str:
+        """Returns the current time.
+
+        Args:
+            zone: The time zone.
+        """
+        return f"12:00 {zone}"
+
+    definition = get_time.definition()
+    definition["function"]["name"] = "changed"
+
+    assert get_time("CET") == "12:00 CET"
+    assert get_time.__name__ == "get_time"
+    assert inspect.getdoc(get_time).startswith("Returns the current time.")
+    assert str(inspect.signature(get_time)) == "(zone: str = 'UTC') -> str"
+    assert repr(get_time) == "<FunctionTool 'get_time'>"
+    assert genai_tools.Tools([get_time]).definitions() == [
+        {
+            "type": "function",
+            "function": {
+                "name": "get_time",
+                "description": "Returns the current time.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "zone": {
+                            "type": "string",
+                            "default": "UTC",
+                            "description": "The time zone.",
+                        }
+                    },
+                },
+            },
+        }
+    ]
+
+
+def test_tool_gives_the_tool_another_name_and_description():
+    @genai_tools.tool(name="look_up", description="Looks a word up.")
+    def find(word: str) -> str:
+        """Finds a word in the dictionary.
+
+        Args:
+            word: The word to find.
+        """
+        return f"{word}: found"
+
+    tools = genai_tools.Tools([find])
+
+    assert find.__name__ == "find"
+    assert tools.definitions() == [
+        {
+            "type": "function",
+            "function": {
+                "name": "look_up",
+                "description": "Looks a word up.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "word": {
+                            "type": "string",
+                            "description": "The word to find.",
+                        }
+                    },
+                    "required": ["word"],
+                },
+            },
+        }
+    ]
+    assert tools.execute_tool(
+        [_call("call_1", "look_up", '{"word": "tool"}')]
+    ) == [
+        {
+            "role": "tool",
+            "tool_call_id": "call_1",
+            "name": "look_up",
+            "content": "tool: found",
+        }
+    ]
+    with pytest.raises(ValueError, match="Cannot run tool 'find'"):
+        tools.execute_tool([_call("call_2", "find", '{"word": "tool"}')])
+
+
+def test_tool_names_a_callable_without_a_name():
+    class Increment:
+        """Adds one to a number."""
+
+        def __call__(self, number: int) -> int:
+            return number + 1
+
+    increment = genai_tools.tool(Increment(), name="increment")
+
+    assert increment.name == "increment"
+    assert increment(1) == 2
+    with pytest.raises(
+        TypeError,
+        match=re.escape("has no name: give it one with tool(name=...)."),
+    ):
+        genai_tools.Tools([Increment()])
+
+
+def test_tool_keeps_an_async_function_async():
+    @genai_tools.tool
+    async def fetch(url: str) -> str:
+        """Fetches a page."""
+        await asyncio.sleep(0)
+        return f"fetched {url}"
+
+    [message] = genai_tools.Tools([fetch]).execute_tool(
+        [_call("call_1", "fetch", '{"url": "b"}')]
+    )
+
+    assert inspect.iscoroutinefunction(fetch)
+    assert asyncio.run(fetch("a")) == "fetched a"
+    assert message["content"] == "fetched b"
+
+
+@pytest.mark.parametrize(
+    ("function", "error"),
+    [
+        (
+            no_annotation,
+            "Parameter 'city' of tool 'no_annotation' needs a type annotation.",
+        ),
+        (
+            "look_up",
+            "A tool must be a function, got 'look_up'. To name a tool, use"
+            " tool(name=...).",
+        ),
+    ],
+)
+def test_tool_rejects_what_it_cannot_describe(function, error):
+    with pytest.raises(TypeError, match=re.escape(error)):
+        genai_tools.tool(function)
+
+
+def test_tools_reject_a_function_tool_named_like_another_tool():
+    renamed_ping = genai_tools.tool(ping, name="get_weather")
+
+    with pytest.raises(
+        ValueError, match="More than one tool is named 'get_weather'."
+    ):
+        genai_tools.Tools([get_weather, renamed_ping])
 
 
 def test_execute_tool_runs_parallel_calls_with_validated_arguments():
