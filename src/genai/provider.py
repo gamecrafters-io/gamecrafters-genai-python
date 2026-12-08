@@ -215,7 +215,7 @@ class ProviderFactory:
         Args:
             provider_key: The key of the provider, such as "openai".
             config: The keyword arguments for the provider's constructor, such
-                as `api_key` and `base_url`.
+                as `base_url` and `api_key`.
 
         Returns:
             A new instance of the provider class that the adapter defines.

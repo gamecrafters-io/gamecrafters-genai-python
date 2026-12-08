@@ -37,8 +37,8 @@ class DeepSeekProvider(openai_provider.OpenAIProvider):
         """Creates the SDK clients for the DeepSeek API.
 
         Args:
-            **config: Arguments of `openai.OpenAI`, such as `api_key` and
-                `timeout`. `base_url` defaults to the DeepSeek API.
+            **config: Arguments of `openai.OpenAI`, such as `base_url`, which
+                defaults to the DeepSeek API, `api_key`, and `timeout`.
 
         Raises:
             LLMError: Neither `api_key` nor `DEEPSEEK_API_KEY` is set.

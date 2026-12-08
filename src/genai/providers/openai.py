@@ -39,8 +39,8 @@ class OpenAIProvider(provider.Provider):
         """Creates the SDK clients.
 
         Args:
-            **config: Arguments of `openai.OpenAI`, such as `api_key`,
-                `base_url`, `timeout`, and `max_retries`, for both clients.
+            **config: Arguments of `openai.OpenAI`, such as `base_url`,
+                `api_key`, `timeout`, and `max_retries`, for both clients.
 
         Raises:
             LLMError: The SDK rejected the configuration, such as when no API

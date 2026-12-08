@@ -272,8 +272,8 @@ class AnthropicProvider(provider.Provider):
         """Creates the SDK clients.
 
         Args:
-            **config: Arguments of `anthropic.Anthropic`, such as `api_key`,
-                `base_url`, `timeout`, and `max_retries`, for both clients.
+            **config: Arguments of `anthropic.Anthropic`, such as `base_url`,
+                `api_key`, `timeout`, and `max_retries`, for both clients.
         """
         self.client = anthropic.Anthropic(**config)
         self.async_client = anthropic.AsyncAnthropic(**config)

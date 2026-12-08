@@ -173,12 +173,12 @@ that serves the provider's API, set its `base_url`:
 client = genai.Client(
     {
         "openai": {
-            "api_key": openai_api_key,
             "base_url": "https://gateway.example.com/v1",
+            "api_key": openai_api_key,
         },
         "anthropic": {
-            "api_key": anthropic_api_key,
             "base_url": "https://gateway.example.com/anthropic",
+            "api_key": anthropic_api_key,
         },
     }
 )
