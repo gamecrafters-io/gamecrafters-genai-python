@@ -7,6 +7,7 @@ import time
 
 import pytest
 
+from genai import errors
 from genai import provider
 from genai.framework import chat
 
@@ -280,7 +281,7 @@ async def test_achat_completions_create_runs_in_a_worker_thread():
 
 def test_chat_completions_create_stream_is_unsupported_by_default():
     with pytest.raises(
-        provider.LLMError, match="_SyncOnlyProvider does not support streaming"
+        errors.LLMError, match="_SyncOnlyProvider does not support streaming"
     ):
         _SyncOnlyProvider().chat_completions_create_stream("test-model", [])
 
@@ -303,12 +304,12 @@ async def test_achat_completions_create_stream_forwards_sync_chunks():
 
 @pytest.mark.asyncio
 async def test_achat_completions_create_stream_reraises_stream_errors():
-    recording = _RecordingProvider(error=provider.LLMError("Stream broke."))
+    recording = _RecordingProvider(error=errors.LLMError("Stream broke."))
     stream = recording.achat_completions_create_stream("test-model", [])
 
     first = await anext(stream)
     second = await anext(stream)
-    with pytest.raises(provider.LLMError, match="Stream broke."):
+    with pytest.raises(errors.LLMError, match="Stream broke."):
         await anext(stream)
 
     assert first.choices[0].delta.content == "Hel"
@@ -321,7 +322,7 @@ async def test_achat_completions_create_stream_is_unsupported_by_default():
         "test-model", []
     )
 
-    with pytest.raises(provider.LLMError, match="does not support streaming"):
+    with pytest.raises(errors.LLMError, match="does not support streaming"):
         await _collect(stream)
 
 

@@ -20,7 +20,7 @@ that the `openai` SDK does not define, such as `thinking`, go in `extra_body`.
 import os
 from typing import Any
 
-from genai import provider
+from genai import errors
 from genai.framework import converter
 from genai.providers import openai as openai_provider
 
@@ -56,7 +56,7 @@ class DeepSeekProvider(openai_provider.OpenAIProvider):
             )
         # Without a key, the SDK would send OPENAI_API_KEY to DeepSeek.
         if not config["api_key"]:
-            raise provider.LLMError(
+            raise errors.LLMError(
                 "No DeepSeek API key: set `api_key` in the provider config or"
                 " the DEEPSEEK_API_KEY environment variable."
             )

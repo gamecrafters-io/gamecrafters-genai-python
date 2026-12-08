@@ -336,7 +336,9 @@ them out.
 To add a provider, add a module `src/genai/providers/<provider_key>.py` that
 defines one concrete `genai.Provider` subclass, and an extra for its SDK in
 `pyproject.toml`. The module's name is the provider key, and the client imports
-the module only when a request first names that provider.
+the module only when a request first names that provider. The subclass raises
+`genai.LLMError` for its failures, and `genai.errors` builds the errors for a
+failed request and for a configuration that the SDK rejects.
 
 [Back to top](#readme-top)
 

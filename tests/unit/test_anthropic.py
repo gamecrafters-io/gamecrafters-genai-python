@@ -4,7 +4,7 @@ import anthropic
 import pytest
 from anthropic import types as anthropic_types
 
-from genai import provider
+from genai import errors
 from genai.framework import chat
 from genai.providers import anthropic as anthropic_provider
 
@@ -543,7 +543,7 @@ def test_create_wraps_sdk_errors(llm_provider):
     _use_fake_messages(llm_provider, error)
 
     with pytest.raises(
-        provider.LLMError, match="The Anthropic request failed: Overloaded."
+        errors.LLMError, match="The Anthropic request failed: Overloaded."
     ) as raised:
         llm_provider.chat_completions_create("claude-test", [])
 
@@ -569,7 +569,7 @@ def test_stream_wraps_errors_raised_while_streaming(llm_provider):
     )
     _use_fake_messages(llm_provider, stream)
 
-    with pytest.raises(provider.LLMError, match="Lost."):
+    with pytest.raises(errors.LLMError, match="Lost."):
         list(llm_provider.chat_completions_create_stream("claude-test", []))
     assert stream.closed
 

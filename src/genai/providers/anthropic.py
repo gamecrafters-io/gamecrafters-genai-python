@@ -36,6 +36,7 @@ from typing import Any
 
 import anthropic
 
+from genai import errors
 from genai import provider
 from genai.framework import chat
 from genai.framework import converter
@@ -269,6 +270,8 @@ class AnthropicProvider(provider.Provider):
             API.
     """
 
+    _PROVIDER_NAME = "Anthropic"
+
     def __init__(self, **config: Any):
         """Creates the SDK clients.
 
@@ -291,7 +294,7 @@ class AnthropicProvider(provider.Provider):
         try:
             response = self.client.messages.create(**request)
         except anthropic.AnthropicError as e:
-            raise _request_error(e) from e
+            raise errors.request_error(self._PROVIDER_NAME, e) from e
         return self.converter.convert_response(response)
 
     async def achat_completions_create(
@@ -305,7 +308,7 @@ class AnthropicProvider(provider.Provider):
         try:
             response = await self.async_client.messages.create(**request)
         except anthropic.AnthropicError as e:
-            raise _request_error(e) from e
+            raise errors.request_error(self._PROVIDER_NAME, e) from e
         return self.converter.convert_response(response)
 
     def chat_completions_create_stream(
@@ -324,7 +327,7 @@ class AnthropicProvider(provider.Provider):
                     if chunk is not None:
                         yield chunk
         except anthropic.AnthropicError as e:
-            raise _request_error(e) from e
+            raise errors.request_error(self._PROVIDER_NAME, e) from e
 
     async def achat_completions_create_stream(
         self,
@@ -345,7 +348,7 @@ class AnthropicProvider(provider.Provider):
                     if chunk is not None:
                         yield chunk
         except anthropic.AnthropicError as e:
-            raise _request_error(e) from e
+            raise errors.request_error(self._PROVIDER_NAME, e) from e
 
     def _request(
         self,
@@ -591,8 +594,3 @@ def _chunk(
         ],
         usage=usage,
     )
-
-
-def _request_error(error: anthropic.AnthropicError) -> provider.LLMError:
-    """Returns the error to raise for a failed SDK request."""
-    return provider.LLMError(f"The Anthropic request failed: {error}")

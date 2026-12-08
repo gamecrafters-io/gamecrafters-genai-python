@@ -5,6 +5,7 @@ import textwrap
 
 import genai
 from genai import client
+from genai import errors
 from genai import provider
 from genai.framework import chat
 from genai.utilities import tools
@@ -72,7 +73,7 @@ def test_package_exports_the_public_api():
     assert genai.ChatCompletionChunk is chat.ChatCompletionChunk
     assert genai.Provider is provider.Provider
     assert genai.ProviderFactory is provider.ProviderFactory
-    assert genai.LLMError is provider.LLMError
+    assert genai.LLMError is errors.LLMError
     assert genai.Tools is tools.Tools
     assert genai.FunctionTool is tools.FunctionTool
     assert genai.tool is tools.tool

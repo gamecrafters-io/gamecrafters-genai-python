@@ -25,11 +25,8 @@ import threading
 import types
 from typing import Any
 
+from genai import errors
 from genai.framework import chat
-
-
-class LLMError(Exception):
-    """An error raised by a provider or its SDK."""
 
 
 class _StreamEvent(enum.Enum):
@@ -111,7 +108,7 @@ class Provider(abc.ABC):
                 stream the completion.
         """
         del model, messages, kwargs  # Unused by the default.
-        raise LLMError(
+        raise errors.LLMError(
             f"{type(self).__name__} does not support streaming chat"
             " completions."
         )

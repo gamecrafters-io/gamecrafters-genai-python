@@ -43,6 +43,7 @@ from google import genai as google_genai
 from google.genai import errors as google_errors
 from google.genai import types as google_types
 
+from genai import errors
 from genai import provider
 from genai.framework import chat
 from genai.framework import converter
@@ -320,6 +321,8 @@ class GoogleProvider(provider.Provider):
             contents.
     """
 
+    _PROVIDER_NAME = "Google"
+
     def __init__(self, *, base_url: str | None = None, **config: Any):
         """Creates the SDK client.
 
@@ -348,9 +351,7 @@ class GoogleProvider(provider.Provider):
                 )
             self.client = google_genai.Client(**config)
         except ValueError as e:
-            raise provider.LLMError(
-                f"Could not create the Google client: {e}"
-            ) from e
+            raise errors.client_creation_error(self._PROVIDER_NAME, e) from e
         self.converter = GoogleMessageConverter()
 
     def chat_completions_create(
@@ -364,7 +365,7 @@ class GoogleProvider(provider.Provider):
         try:
             response = self.client.models.generate_content(**request)
         except google_errors.APIError as e:
-            raise _request_error(e) from e
+            raise errors.request_error(self._PROVIDER_NAME, e) from e
         return self.converter.convert_response(response, model)
 
     async def achat_completions_create(
@@ -378,7 +379,7 @@ class GoogleProvider(provider.Provider):
         try:
             response = await self.client.aio.models.generate_content(**request)
         except google_errors.APIError as e:
-            raise _request_error(e) from e
+            raise errors.request_error(self._PROVIDER_NAME, e) from e
         return self.converter.convert_response(response, model)
 
     def chat_completions_create_stream(
@@ -399,7 +400,7 @@ class GoogleProvider(provider.Provider):
                     if chunk is not None:
                         yield chunk
         except google_errors.APIError as e:
-            raise _request_error(e) from e
+            raise errors.request_error(self._PROVIDER_NAME, e) from e
         yield self.converter.finish_stream(state)
 
     async def achat_completions_create_stream(
@@ -421,7 +422,7 @@ class GoogleProvider(provider.Provider):
                     if chunk is not None:
                         yield chunk
         except google_errors.APIError as e:
-            raise _request_error(e) from e
+            raise errors.request_error(self._PROVIDER_NAME, e) from e
         yield self.converter.finish_stream(state)
 
     def _request(
@@ -771,8 +772,3 @@ def _chunk(
         ],
         usage=usage,
     )
-
-
-def _request_error(error: google_errors.APIError) -> provider.LLMError:
-    """Returns the error to raise for a failed SDK request."""
-    return provider.LLMError(f"The Google request failed: {error}")

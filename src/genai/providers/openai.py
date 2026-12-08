@@ -20,6 +20,7 @@ from typing import Any
 
 import openai
 
+from genai import errors
 from genai import provider
 from genai.framework import chat
 from genai.framework import converter
@@ -51,9 +52,7 @@ class OpenAIProvider(provider.Provider):
             self.client = openai.OpenAI(**config)
             self.async_client = openai.AsyncOpenAI(**config)
         except openai.OpenAIError as e:
-            raise provider.LLMError(
-                f"Could not create the {self._PROVIDER_NAME} client: {e}"
-            ) from e
+            raise errors.client_creation_error(self._PROVIDER_NAME, e) from e
         self.converter = converter.OpenAICompliantMessageConverter()
 
     def chat_completions_create(
@@ -69,7 +68,7 @@ class OpenAIProvider(provider.Provider):
                 model=model, messages=request_messages, **kwargs
             )
         except openai.OpenAIError as e:
-            raise self._request_error(e) from e
+            raise errors.request_error(self._PROVIDER_NAME, e) from e
         return self.converter.convert_response(response)
 
     async def achat_completions_create(
@@ -85,7 +84,7 @@ class OpenAIProvider(provider.Provider):
                 model=model, messages=request_messages, **kwargs
             )
         except openai.OpenAIError as e:
-            raise self._request_error(e) from e
+            raise errors.request_error(self._PROVIDER_NAME, e) from e
         return self.converter.convert_response(response)
 
     def chat_completions_create_stream(
@@ -103,7 +102,7 @@ class OpenAIProvider(provider.Provider):
                 for chunk in stream:
                     yield self.converter.convert_chunk(chunk)
         except openai.OpenAIError as e:
-            raise self._request_error(e) from e
+            raise errors.request_error(self._PROVIDER_NAME, e) from e
 
     async def achat_completions_create_stream(
         self,
@@ -121,10 +120,4 @@ class OpenAIProvider(provider.Provider):
                 async for chunk in stream:
                     yield self.converter.convert_chunk(chunk)
         except openai.OpenAIError as e:
-            raise self._request_error(e) from e
-
-    def _request_error(self, error: openai.OpenAIError) -> provider.LLMError:
-        """Returns the error to raise for a failed SDK request."""
-        return provider.LLMError(
-            f"The {self._PROVIDER_NAME} request failed: {error}"
-        )
+            raise errors.request_error(self._PROVIDER_NAME, e) from e
