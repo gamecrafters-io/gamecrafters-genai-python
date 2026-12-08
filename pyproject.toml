@@ -39,11 +39,11 @@ deepseek = [
 anthropic = [
     "anthropic>=1.0.0",
 ]
-gemini = [
+google = [
     "google-genai>=2.25.0",
 ]
 all = [
-    "gamecrafters-genai[anthropic,deepseek,gemini,openai]",
+    "gamecrafters-genai[anthropic,deepseek,google,openai]",
 ]
 
 [project.urls]

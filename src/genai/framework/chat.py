@@ -40,7 +40,7 @@ class ChatCompletionMessageToolCall(pydantic.BaseModel):
         type: The type of the tool; only functions are supported.
         function: The function the model asked to call.
         extra_content: Provider data that must go back with the call in
-            later requests, by provider, such as Gemini's thought signature
+            later requests, by provider, such as Google's thought signature
             as `{"google": {"thought_signature": "<base64>"}}`.
     """
 

@@ -10,7 +10,7 @@ import genai
 _PROVIDERS = {
     "anthropic": (("ANTHROPIC_API_KEY",), "claude-haiku-5-5"),
     "deepseek": (("DEEPSEEK_API_KEY",), "deepseek-flash"),
-    "gemini": (("GEMINI_API_KEY", "GOOGLE_API_KEY"), "gemini-flash-latest"),
+    "google": (("GEMINI_API_KEY", "GOOGLE_API_KEY"), "gemini-flash-latest"),
     "openai": (("OPENAI_API_KEY",), "gpt-5-mini"),
 }
 _PING = [{"role": "user", "content": "Reply with the single word: pong"}]

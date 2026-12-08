@@ -5,7 +5,7 @@
 
   <p>
     One client for chat completions from OpenAI, DeepSeek, Anthropic, and
-    Gemini, in the OpenAI format, with Python functions as tools.
+    Google, in the OpenAI format, with Python functions as tools.
   </p>
 
 [![PyPI][pypi-shield]][pypi-url]
@@ -65,7 +65,7 @@ changing the model name.
 
 Key features:
 
-- One `create` call for OpenAI, DeepSeek, Anthropic, and Gemini, with
+- One `create` call for OpenAI, DeepSeek, Anthropic, and Google, with
   messages, parameters, and responses in the OpenAI format.
 - Each provider's SDK is an optional extra, imported only when a request first
   uses that provider.
@@ -99,7 +99,7 @@ Key features:
 ### Installation
 
 1. Install the package with the extra of each provider you use: `openai`,
-   `deepseek`, `anthropic`, `gemini`, or `all` for every provider.
+   `deepseek`, `anthropic`, `google`, or `all` for every provider.
 
    ```sh
    pip install "gamecrafters-genai[openai]"
@@ -117,7 +117,7 @@ Key features:
    OPENAI_API_KEY=your_openai_api_key
    DEEPSEEK_API_KEY=your_deepseek_api_key
    ANTHROPIC_API_KEY=your_anthropic_api_key
-   GEMINI_API_KEY=your_gemini_api_key
+   GOOGLE_API_KEY=your_google_api_key
    ```
 
 [Back to top](#readme-top)
@@ -152,7 +152,7 @@ default, a provider reads its API key from the environment:
 - `openai`: `OPENAI_API_KEY`
 - `deepseek`: `DEEPSEEK_API_KEY`
 - `anthropic`: `ANTHROPIC_API_KEY`
-- `gemini`: `GEMINI_API_KEY` or `GOOGLE_API_KEY`
+- `google`: `GOOGLE_API_KEY`
 
 To pass the keys yourself, or other arguments of a provider's constructor,
 give the client a configuration for each provider:
@@ -187,7 +187,7 @@ client = genai.Client(
 A base URL replaces the provider's default one, so it takes the same form:
 `https://api.openai.com/v1` for OpenAI, `https://api.deepseek.com` for
 DeepSeek, `https://api.anthropic.com` for Anthropic, and
-`https://generativelanguage.googleapis.com` for Gemini.
+`https://generativelanguage.googleapis.com` for Google.
 
 `client.configure` takes the same mapping later; a provider that was already
 created is created again, with the new arguments, by its next request. A
@@ -287,7 +287,7 @@ returns a tool message for each call, with the function's result as is if it
 is a string and as JSON otherwise; `aexecute_tool` does the same without
 blocking the event loop. Send `messages` again for the model's answer. Tools
 can also include tool definitions in the OpenAI format and a provider's own
-tools, such as Gemini's `{"google_search": {}}`, which go to the model as is.
+tools, such as Google's `{"google_search": {}}`, which go to the model as is.
 
 [Back to top](#readme-top)
 

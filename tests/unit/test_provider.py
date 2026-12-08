@@ -187,7 +187,7 @@ def test_get_supported_providers_scans_the_genai_providers_package():
     assert provider.ProviderFactory.get_supported_providers() == (
         "anthropic",
         "deepseek",
-        "gemini",
+        "google",
         "openai",
     )
 
@@ -197,7 +197,7 @@ def test_get_supported_providers_scans_the_genai_providers_package():
     [
         ("anthropic", "AnthropicProvider"),
         ("deepseek", "DeepSeekProvider"),
-        ("gemini", "GeminiProvider"),
+        ("google", "GoogleProvider"),
         ("openai", "OpenAIProvider"),
     ],
 )

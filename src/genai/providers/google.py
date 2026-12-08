@@ -1,6 +1,6 @@
-"""The Gemini provider, on Google's `google-genai` SDK.
+"""The Google provider: the Gemini API, through the `google-genai` SDK.
 
-`GeminiMessageConverter` converts the OpenAI-format conversation into Gemini
+`GoogleMessageConverter` converts the OpenAI-format conversation into Gemini
 contents, and the API's responses and stream chunks back:
 
 - System and developer messages become the `system_instruction`.
@@ -19,14 +19,13 @@ contents, and the API's responses and stream chunks back:
 
 Typical usage:
 
-    client = genai.Client({"gemini": {"api_key": gemini_api_key}})
+    client = genai.Client({"google": {"api_key": google_api_key}})
     response = client.chat.completions.create(
-        model="gemini/gemini-flash-latest",
+        model="google/gemini-flash-latest",
         messages=[{"role": "user", "content": "Hello!"}],
     )
 
-Without an `api_key`, the SDK reads `GEMINI_API_KEY` or `GOOGLE_API_KEY` from
-the environment.
+Without an `api_key`, the SDK reads `GOOGLE_API_KEY` from the environment.
 """
 
 import base64
@@ -110,7 +109,7 @@ class StreamState:
     usage_metadata: Any = None
 
 
-class GeminiMessageConverter:
+class GoogleMessageConverter:
     """Converts between canonical messages and Gemini contents."""
 
     def convert_request(
@@ -310,7 +309,7 @@ class GeminiMessageConverter:
         )
 
 
-class GeminiProvider(provider.Provider):
+class GoogleProvider(provider.Provider):
     """Chat completions through the Gemini Developer API.
 
     Attributes:
@@ -344,9 +343,9 @@ class GeminiProvider(provider.Provider):
             self.client = google_genai.Client(**config)
         except ValueError as e:
             raise provider.LLMError(
-                f"Could not create the Gemini client: {e}"
+                f"Could not create the Google client: {e}"
             ) from e
-        self.converter = GeminiMessageConverter()
+        self.converter = GoogleMessageConverter()
 
     def chat_completions_create(
         self,
@@ -454,7 +453,7 @@ def _user_parts(content: Any) -> list[dict[str, Any]]:
             parts.append(_image_part(part["image_url"]["url"]))
         else:
             raise ValueError(
-                f"Unsupported content part type for Gemini: {part_type!r}."
+                f"Unsupported content part type for Google: {part_type!r}."
             )
     return parts
 
@@ -481,7 +480,7 @@ def _image_part(url: str) -> dict[str, Any]:
     if mime_type is None:
         raise ValueError(
             f"Cannot tell the media type of the image URL {url[:80]!r} for"
-            " Gemini: use a base64 data URL or a URL with a file extension."
+            " Google: use a base64 data URL or a URL with a file extension."
         )
     return {"file_data": {"file_uri": url, "mime_type": mime_type}}
 
@@ -770,4 +769,4 @@ def _chunk(
 
 def _request_error(error: google_errors.APIError) -> provider.LLMError:
     """Returns the error to raise for a failed SDK request."""
-    return provider.LLMError(f"The Gemini request failed: {error}")
+    return provider.LLMError(f"The Google request failed: {error}")

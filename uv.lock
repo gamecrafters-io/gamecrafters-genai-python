@@ -401,7 +401,7 @@ anthropic = [
 deepseek = [
     { name = "openai" },
 ]
-gemini = [
+google = [
     { name = "google-genai" },
 ]
 openai = [
@@ -423,13 +423,13 @@ dev = [
 requires-dist = [
     { name = "anthropic", marker = "extra == 'anthropic'", specifier = ">=1.0.0" },
     { name = "docstring-parser", specifier = ">=0.16" },
-    { name = "gamecrafters-genai", extras = ["anthropic", "deepseek", "gemini", "openai"], marker = "extra == 'all'" },
-    { name = "google-genai", marker = "extra == 'gemini'", specifier = ">=2.25.0" },
+    { name = "gamecrafters-genai", extras = ["anthropic", "deepseek", "google", "openai"], marker = "extra == 'all'" },
+    { name = "google-genai", marker = "extra == 'google'", specifier = ">=2.25.0" },
     { name = "openai", marker = "extra == 'deepseek'", specifier = ">=3.3.1" },
     { name = "openai", marker = "extra == 'openai'", specifier = ">=3.3.1" },
     { name = "pydantic", specifier = ">=2.13.4" },
 ]
-provides-extras = ["openai", "deepseek", "anthropic", "gemini", "all"]
+provides-extras = ["openai", "deepseek", "anthropic", "google", "all"]
 
 [package.metadata.requires-dev]
 dev = [

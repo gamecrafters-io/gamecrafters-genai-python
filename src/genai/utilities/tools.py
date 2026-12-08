@@ -123,7 +123,7 @@ class Tools:
 
     A tool definition is a mapping in the OpenAI format, such as
     `{"type": "function", "function": {"name": ..., "parameters": ...}}`, or a
-    provider's own tool, such as Gemini's `{"google_search": {}}`. It goes to
+    provider's own tool, such as Google's `{"google_search": {}}`. It goes to
     the model as is; the caller runs any call to a function it defines.
     """
 

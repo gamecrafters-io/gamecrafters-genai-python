@@ -9,7 +9,7 @@ from google.genai import types as google_types
 
 from genai import provider
 from genai.framework import chat
-from genai.providers import gemini
+from genai.providers import google as google_provider
 
 _SIGNATURE = base64.b64encode(b"signature-1").decode("ascii")
 _USAGE = {
@@ -99,12 +99,12 @@ def _use_fake_models(llm_provider, result):
 
 @pytest.fixture(name="message_converter")
 def fixture_message_converter():
-    return gemini.GeminiMessageConverter()
+    return google_provider.GoogleMessageConverter()
 
 
 @pytest.fixture(name="llm_provider")
 def fixture_llm_provider():
-    return gemini.GeminiProvider(api_key="test-key")
+    return google_provider.GoogleProvider(api_key="test-key")
 
 
 def test_convert_request_builds_the_system_instruction_and_contents(
@@ -494,7 +494,7 @@ def test_stream_chunks_carry_text_and_indexed_tool_calls(message_converter):
         ),
         _sdk_response([], "STOP", usageMetadata=_USAGE),
     ]
-    state = gemini.StreamState(model="gemini-test")
+    state = google_provider.StreamState(model="gemini-test")
 
     chunks = [
         chunk
@@ -573,7 +573,7 @@ def test_create_wraps_api_errors(llm_provider):
     _use_fake_models(llm_provider, error)
 
     with pytest.raises(
-        provider.LLMError, match="The Gemini request failed"
+        provider.LLMError, match="The Google request failed"
     ) as raised:
         llm_provider.chat_completions_create("gemini-test", [])
 
@@ -645,9 +645,9 @@ def test_provider_without_api_key_raises_llm_error(monkeypatch):
         monkeypatch.delenv(variable, raising=False)
 
     with pytest.raises(
-        provider.LLMError, match="Could not create the Gemini client"
+        provider.LLMError, match="Could not create the Google client"
     ):
-        gemini.GeminiProvider()
+        google_provider.GoogleProvider()
 
 
 class _RecordingClient:
@@ -675,17 +675,19 @@ class _RecordingClient:
 def test_provider_sets_the_base_url_of_the_http_options(
     monkeypatch, http_options
 ):
-    monkeypatch.setattr(gemini.google_genai, "Client", _RecordingClient)
+    monkeypatch.setattr(
+        google_provider.google_genai, "Client", _RecordingClient
+    )
     original_http_options = copy.deepcopy(http_options)
 
-    llm_provider = gemini.GeminiProvider(
+    llm_provider = google_provider.GoogleProvider(
         api_key="test-key",
-        base_url="https://gateway.example.com/gemini",
+        base_url="https://gateway.example.com/google",
         http_options=http_options,
     )
 
     sdk_options = llm_provider.client.config["http_options"]
-    assert sdk_options.base_url == "https://gateway.example.com/gemini"
+    assert sdk_options.base_url == "https://gateway.example.com/google"
     assert http_options == original_http_options
     if http_options is not None:
         assert sdk_options.headers == {"x-gateway-key": "gateway-key"}
@@ -703,9 +705,9 @@ def test_provider_sends_requests_to_the_base_url():
         return httpx2.Response(200, json={"candidates": [candidate]})
 
     with httpx2.Client(transport=httpx2.MockTransport(handle)) as http_client:
-        llm_provider = gemini.GeminiProvider(
+        llm_provider = google_provider.GoogleProvider(
             api_key="test-key",
-            base_url="https://gateway.example.com/gemini",
+            base_url="https://gateway.example.com/google",
             http_options={"api_version": "v1beta", "httpx_client": http_client},
         )
         completion = llm_provider.chat_completions_create(
@@ -714,7 +716,7 @@ def test_provider_sends_requests_to_the_base_url():
 
     assert completion.choices[0].message.content == "Hi!"
     assert [str(request.url) for request in requests] == [
-        "https://gateway.example.com/gemini/v1beta/models/"
+        "https://gateway.example.com/google/v1beta/models/"
         "gemini-test:generateContent"
     ]
 
@@ -722,10 +724,12 @@ def test_provider_sends_requests_to_the_base_url():
 def test_provider_without_base_url_passes_the_http_options_as_they_are(
     monkeypatch,
 ):
-    monkeypatch.setattr(gemini.google_genai, "Client", _RecordingClient)
+    monkeypatch.setattr(
+        google_provider.google_genai, "Client", _RecordingClient
+    )
     http_options = {"base_url": "https://proxy.example.com"}
 
-    llm_provider = gemini.GeminiProvider(
+    llm_provider = google_provider.GoogleProvider(
         api_key="test-key", http_options=http_options
     )
 
