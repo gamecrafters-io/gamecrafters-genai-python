@@ -2,8 +2,26 @@
 name = "gamecrafters-genai"
 version = "0.0.1"
 description = "Unified multi-provider LLM access and function tool execution."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [
     { name = "GameCrafters", email = "support@gamecrafters.io" }
+]
+keywords = [
+    "ai",
+    "llm",
+    "chat-completions",
+    "tools",
+    "openai",
+    "anthropic",
+    "gemini",
+    "deepseek",
+    "python",
+]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.14",
 ]
 requires-python = ">=3.14"
 dependencies = [
@@ -27,6 +45,11 @@ gemini = [
 all = [
     "gamecrafters-genai[anthropic,deepseek,gemini,openai]",
 ]
+
+[project.urls]
+Homepage = "https://github.com/gamecrafters-io/gamecrafters-genai-python#readme"
+Repository = "https://github.com/gamecrafters-io/gamecrafters-genai-python"
+Issues = "https://github.com/gamecrafters-io/gamecrafters-genai-python/issues"
 
 [dependency-groups]
 dev = [
