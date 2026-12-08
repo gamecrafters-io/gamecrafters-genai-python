@@ -1,6 +1,6 @@
 [project]
 name = "gamecrafters-genai"
-version = "0.0.1"
+version = "0.0.2"
 description = "Unified multi-provider LLM access and function tool execution."
 readme = "README.md"
 license = "MIT"
