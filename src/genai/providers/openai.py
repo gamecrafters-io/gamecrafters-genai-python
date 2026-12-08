@@ -11,7 +11,8 @@ Typical usage:
         messages=[{"role": "user", "content": "Hello!"}],
     )
 
-Without an `api_key`, the SDK reads `OPENAI_API_KEY` from the environment.
+Without a `base_url` or an `api_key`, the SDK reads them from the
+`OPENAI_BASE_URL` and `OPENAI_API_KEY` environment variables.
 """
 
 import collections.abc

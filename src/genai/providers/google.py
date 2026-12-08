@@ -25,7 +25,8 @@ Typical usage:
         messages=[{"role": "user", "content": "Hello!"}],
     )
 
-Without an `api_key`, the SDK reads `GOOGLE_API_KEY` from the environment.
+Without a `base_url` or an `api_key`, the provider reads them from the
+`GOOGLE_BASE_URL` and `GOOGLE_API_KEY` environment variables.
 """
 
 import base64
@@ -34,6 +35,7 @@ import contextlib
 import dataclasses
 import json
 import mimetypes
+import os
 import time
 from typing import Any
 
@@ -324,7 +326,9 @@ class GoogleProvider(provider.Provider):
         Args:
             base_url: The base URL of the API, such as a proxy's, in place of
                 `https://generativelanguage.googleapis.com`. It becomes the
-                base URL of `http_options`, over any base URL there.
+                base URL of `http_options`, over any base URL there. Without
+                it, the base URL of `http_options` or else the
+                `GOOGLE_BASE_URL` environment variable applies.
             **config: Arguments of `google.genai.Client`, such as `api_key`
                 and `http_options`.
 
@@ -333,10 +337,12 @@ class GoogleProvider(provider.Provider):
                 key is set.
         """
         try:
+            http_options = google_types.HttpOptions.model_validate(
+                config.get("http_options") or {}
+            )
+            if base_url is None and not http_options.base_url:
+                base_url = os.environ.get("GOOGLE_BASE_URL") or None
             if base_url is not None:
-                http_options = google_types.HttpOptions.model_validate(
-                    config.get("http_options") or {}
-                )
                 config["http_options"] = http_options.model_copy(
                     update={"base_url": base_url}
                 )

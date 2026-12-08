@@ -604,12 +604,21 @@ async def test_astream_converts_events_from_the_async_client(llm_provider):
     assert stream.closed
 
 
-def test_provider_passes_the_base_url_to_both_clients():
+def test_provider_passes_the_base_url_to_both_clients(monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_BASE_URL", "https://ignored.example.com")
+
     llm_provider = anthropic_provider.AnthropicProvider(
-        api_key="test-key", base_url="https://gateway.example.com/anthropic"
+        api_key="test-key", base_url="https://gateway.example.com"
     )
 
     for client in (llm_provider.client, llm_provider.async_client):
-        assert str(client.base_url).startswith(
-            "https://gateway.example.com/anthropic"
-        )
+        assert str(client.base_url).startswith("https://gateway.example.com")
+
+
+def test_provider_reads_the_base_url_from_the_environment(monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_BASE_URL", "https://gateway.example.com")
+
+    llm_provider = anthropic_provider.AnthropicProvider(api_key="test-key")
+
+    for client in (llm_provider.client, llm_provider.async_client):
+        assert str(client.base_url).startswith("https://gateway.example.com")

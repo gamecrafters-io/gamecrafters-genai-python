@@ -32,6 +32,7 @@ def _use_fake_completions(llm_provider, result):
 
 
 def test_provider_uses_the_deepseek_api_and_key(monkeypatch):
+    monkeypatch.delenv("DEEPSEEK_BASE_URL", raising=False)
     monkeypatch.setenv("DEEPSEEK_API_KEY", "deepseek-key")
     monkeypatch.setenv("OPENAI_API_KEY", "openai-key")
 
@@ -43,25 +44,36 @@ def test_provider_uses_the_deepseek_api_and_key(monkeypatch):
 
 
 def test_provider_config_overrides_the_environment(monkeypatch):
+    monkeypatch.setenv("DEEPSEEK_BASE_URL", "https://ignored.example.com")
     monkeypatch.setenv("DEEPSEEK_API_KEY", "deepseek-key")
 
     llm_provider = deepseek.DeepSeekProvider(
-        api_key="configured-key", base_url="https://proxy.example.com/v1"
+        api_key="configured-key", base_url="https://proxy.example.com"
     )
 
     assert llm_provider.client.api_key == "configured-key"
     assert str(llm_provider.client.base_url).startswith(
-        "https://proxy.example.com/v1"
+        "https://proxy.example.com"
     )
 
 
 def test_provider_takes_a_base_url_of_none_as_unset(monkeypatch):
+    monkeypatch.delenv("DEEPSEEK_BASE_URL", raising=False)
     monkeypatch.setenv("OPENAI_BASE_URL", "https://openai.example.com/v1")
 
     llm_provider = deepseek.DeepSeekProvider(api_key="test-key", base_url=None)
 
     for client in (llm_provider.client, llm_provider.async_client):
         assert str(client.base_url).startswith("https://api.deepseek.com")
+
+
+def test_provider_reads_the_base_url_from_the_environment(monkeypatch):
+    monkeypatch.setenv("DEEPSEEK_BASE_URL", "https://gateway.example.com")
+
+    llm_provider = deepseek.DeepSeekProvider(api_key="test-key")
+
+    for client in (llm_provider.client, llm_provider.async_client):
+        assert str(client.base_url).startswith("https://gateway.example.com")
 
 
 def test_provider_never_falls_back_to_the_openai_key(monkeypatch):

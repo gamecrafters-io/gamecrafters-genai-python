@@ -68,8 +68,9 @@ class Client:
                 provider key, such as `{"openai": {"api_key": key}}`. Every
                 built-in provider takes a `base_url`, the server to send its
                 requests to in place of the provider's API, and an `api_key`.
-                A provider without an entry is created without arguments, and
-                then usually reads its API key from the environment.
+                Without them, a built-in provider reads its base URL and API
+                key from the environment. A provider without an entry is
+                created without arguments.
 
         Raises:
             ValueError: A key of `provider_configs` is not a supported

@@ -675,6 +675,7 @@ class _RecordingClient:
 def test_provider_sets_the_base_url_of_the_http_options(
     monkeypatch, http_options
 ):
+    monkeypatch.setenv("GOOGLE_BASE_URL", "https://ignored.example.com")
     monkeypatch.setattr(
         google_provider.google_genai, "Client", _RecordingClient
     )
@@ -682,12 +683,12 @@ def test_provider_sets_the_base_url_of_the_http_options(
 
     llm_provider = google_provider.GoogleProvider(
         api_key="test-key",
-        base_url="https://gateway.example.com/google",
+        base_url="https://gateway.example.com",
         http_options=http_options,
     )
 
     sdk_options = llm_provider.client.config["http_options"]
-    assert sdk_options.base_url == "https://gateway.example.com/google"
+    assert sdk_options.base_url == "https://gateway.example.com"
     assert http_options == original_http_options
     if http_options is not None:
         assert sdk_options.headers == {"x-gateway-key": "gateway-key"}
@@ -707,7 +708,7 @@ def test_provider_sends_requests_to_the_base_url():
     with httpx2.Client(transport=httpx2.MockTransport(handle)) as http_client:
         llm_provider = google_provider.GoogleProvider(
             api_key="test-key",
-            base_url="https://gateway.example.com/google",
+            base_url="https://gateway.example.com",
             http_options={"api_version": "v1beta", "httpx_client": http_client},
         )
         completion = llm_provider.chat_completions_create(
@@ -716,7 +717,7 @@ def test_provider_sends_requests_to_the_base_url():
 
     assert completion.choices[0].message.content == "Hi!"
     assert [str(request.url) for request in requests] == [
-        "https://gateway.example.com/google/v1beta/models/"
+        "https://gateway.example.com/v1beta/models/"
         "gemini-test:generateContent"
     ]
 
@@ -724,6 +725,7 @@ def test_provider_sends_requests_to_the_base_url():
 def test_provider_without_base_url_passes_the_http_options_as_they_are(
     monkeypatch,
 ):
+    monkeypatch.setenv("GOOGLE_BASE_URL", "https://ignored.example.com")
     monkeypatch.setattr(
         google_provider.google_genai, "Client", _RecordingClient
     )
@@ -734,3 +736,35 @@ def test_provider_without_base_url_passes_the_http_options_as_they_are(
     )
 
     assert llm_provider.client.config["http_options"] is http_options
+
+
+def test_provider_reads_the_base_url_from_the_environment(monkeypatch):
+    monkeypatch.setenv("GOOGLE_BASE_URL", "https://gateway.example.com")
+    monkeypatch.setattr(
+        google_provider.google_genai, "Client", _RecordingClient
+    )
+
+    llm_provider = google_provider.GoogleProvider(
+        api_key="test-key", http_options={"headers": {"x-test": "yes"}}
+    )
+
+    sdk_options = llm_provider.client.config["http_options"]
+    assert sdk_options.base_url == "https://gateway.example.com"
+    assert sdk_options.headers == {"x-test": "yes"}
+
+
+@pytest.mark.parametrize("value", [None, ""], ids=["unset", "empty"])
+def test_provider_without_any_base_url_leaves_the_sdk_default(
+    monkeypatch, value
+):
+    if value is None:
+        monkeypatch.delenv("GOOGLE_BASE_URL", raising=False)
+    else:
+        monkeypatch.setenv("GOOGLE_BASE_URL", value)
+    monkeypatch.setattr(
+        google_provider.google_genai, "Client", _RecordingClient
+    )
+
+    llm_provider = google_provider.GoogleProvider(api_key="test-key")
+
+    assert "http_options" not in llm_provider.client.config

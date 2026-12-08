@@ -147,12 +147,13 @@ ask another provider, change the model, such as to
 ### Providers
 
 The client creates each provider on the first request that names it. By
-default, a provider reads its API key from the environment:
+default, a provider reads its base URL, if one is set, and its API key from
+the environment:
 
-- `openai`: `OPENAI_API_KEY`
-- `deepseek`: `DEEPSEEK_API_KEY`
-- `anthropic`: `ANTHROPIC_API_KEY`
-- `google`: `GOOGLE_API_KEY`
+- `openai`: `OPENAI_BASE_URL` and `OPENAI_API_KEY`
+- `deepseek`: `DEEPSEEK_BASE_URL` and `DEEPSEEK_API_KEY`
+- `anthropic`: `ANTHROPIC_BASE_URL` and `ANTHROPIC_API_KEY`
+- `google`: `GOOGLE_BASE_URL` and `GOOGLE_API_KEY`
 
 To pass the keys yourself, or other arguments of a provider's constructor,
 give the client a configuration for each provider:
@@ -177,7 +178,7 @@ client = genai.Client(
             "api_key": openai_api_key,
         },
         "anthropic": {
-            "base_url": "https://gateway.example.com/anthropic",
+            "base_url": "https://gateway.example.com",
             "api_key": anthropic_api_key,
         },
     }
@@ -187,7 +188,8 @@ client = genai.Client(
 A base URL replaces the provider's default one, so it takes the same form:
 `https://api.openai.com/v1` for OpenAI, `https://api.deepseek.com` for
 DeepSeek, `https://api.anthropic.com` for Anthropic, and
-`https://generativelanguage.googleapis.com` for Google.
+`https://generativelanguage.googleapis.com` for Google. A `base_url` in the
+configuration takes precedence over the environment variable.
 
 `client.configure` takes the same mapping later; a provider that was already
 created is created again, with the new arguments, by its next request. A

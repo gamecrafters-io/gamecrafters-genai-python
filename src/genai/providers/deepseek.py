@@ -12,9 +12,9 @@ Typical usage:
         messages=[{"role": "user", "content": "Hello!"}],
     )
 
-Without an `api_key`, the provider reads `DEEPSEEK_API_KEY` from the
-environment. Parameters that the `openai` SDK does not define, such as
-`thinking`, go in `extra_body`.
+Without a `base_url` or an `api_key`, the provider reads them from the
+`DEEPSEEK_BASE_URL` and `DEEPSEEK_API_KEY` environment variables. Parameters
+that the `openai` SDK does not define, such as `thinking`, go in `extra_body`.
 """
 
 import os
@@ -24,8 +24,8 @@ from genai import provider
 from genai.framework import converter
 from genai.providers import openai as openai_provider
 
-_BASE_URL = "https://api.deepseek.com"
-_API_KEY_VARIABLE = "DEEPSEEK_API_KEY"
+_DEEPSEEK_BASE_URL = "https://api.deepseek.com"
+_DEEPSEEK_API_KEY = ""
 
 
 class DeepSeekProvider(openai_provider.OpenAIProvider):
@@ -38,7 +38,8 @@ class DeepSeekProvider(openai_provider.OpenAIProvider):
 
         Args:
             **config: Arguments of `openai.OpenAI`, such as `base_url`, which
-                defaults to the DeepSeek API, `api_key`, and `timeout`.
+                defaults to the `DEEPSEEK_BASE_URL` environment variable or
+                else the DeepSeek API, `api_key`, and `timeout`.
 
         Raises:
             LLMError: Neither `api_key` nor `DEEPSEEK_API_KEY` is set.
@@ -46,14 +47,18 @@ class DeepSeekProvider(openai_provider.OpenAIProvider):
         # A base URL of None would make the SDK send the DeepSeek key to
         # OPENAI_BASE_URL or OpenAI instead.
         if config.get("base_url") is None:
-            config["base_url"] = _BASE_URL
+            config["base_url"] = (
+                os.environ.get("DEEPSEEK_BASE_URL") or _DEEPSEEK_BASE_URL
+            )
         if config.get("api_key") is None:
-            config["api_key"] = os.environ.get(_API_KEY_VARIABLE)
+            config["api_key"] = (
+                os.environ.get("DEEPSEEK_API_KEY") or _DEEPSEEK_API_KEY
+            )
         # Without a key, the SDK would send OPENAI_API_KEY to DeepSeek.
         if not config["api_key"]:
             raise provider.LLMError(
                 "No DeepSeek API key: set `api_key` in the provider config or"
-                f" the {_API_KEY_VARIABLE} environment variable."
+                " the DEEPSEEK_API_KEY environment variable."
             )
         super().__init__(**config)
         self.converter = converter.OpenAICompliantMessageConverter(

@@ -233,10 +233,21 @@ def test_provider_without_api_key_raises_llm_error(monkeypatch):
         openai_provider.OpenAIProvider()
 
 
-def test_provider_passes_the_base_url_to_both_clients():
+def test_provider_passes_the_base_url_to_both_clients(monkeypatch):
+    monkeypatch.setenv("OPENAI_BASE_URL", "https://ignored.example.com/v1")
+
     llm_provider = openai_provider.OpenAIProvider(
         api_key="test-key", base_url="https://gateway.example.com/v1"
     )
+
+    for client in (llm_provider.client, llm_provider.async_client):
+        assert str(client.base_url).startswith("https://gateway.example.com/v1")
+
+
+def test_provider_reads_the_base_url_from_the_environment(monkeypatch):
+    monkeypatch.setenv("OPENAI_BASE_URL", "https://gateway.example.com/v1")
+
+    llm_provider = openai_provider.OpenAIProvider(api_key="test-key")
 
     for client in (llm_provider.client, llm_provider.async_client):
         assert str(client.base_url).startswith("https://gateway.example.com/v1")

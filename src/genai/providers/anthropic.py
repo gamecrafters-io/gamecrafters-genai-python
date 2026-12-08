@@ -21,8 +21,9 @@ Typical usage:
         messages=[{"role": "user", "content": "Hello!"}],
     )
 
-Without an `api_key`, the SDK reads `ANTHROPIC_API_KEY` from the environment.
-The API requires `max_tokens`, so requests without it get a default of 4096.
+Without a `base_url` or an `api_key`, the SDK reads them from the
+`ANTHROPIC_BASE_URL` and `ANTHROPIC_API_KEY` environment variables. The API
+requires `max_tokens`, so requests without it get a default of 4096.
 Parameters that the SDK's `messages.create` does not define go in
 `extra_body`.
 """
