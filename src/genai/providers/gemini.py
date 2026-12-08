@@ -40,6 +40,7 @@ from typing import Any
 
 from google import genai as google_genai
 from google.genai import errors as google_errors
+from google.genai import types as google_types
 
 from genai import provider
 from genai.framework import chat
@@ -318,10 +319,13 @@ class GeminiProvider(provider.Provider):
             contents.
     """
 
-    def __init__(self, **config: Any):
+    def __init__(self, *, base_url: str | None = None, **config: Any):
         """Creates the SDK client.
 
         Args:
+            base_url: The base URL of the API, such as a proxy's, in place of
+                `https://generativelanguage.googleapis.com`. It becomes the
+                base URL of `http_options`, over any base URL there.
             **config: Arguments of `google.genai.Client`, such as `api_key`
                 and `http_options`.
 
@@ -330,6 +334,13 @@ class GeminiProvider(provider.Provider):
                 key is set.
         """
         try:
+            if base_url is not None:
+                http_options = google_types.HttpOptions.model_validate(
+                    config.get("http_options") or {}
+                )
+                config["http_options"] = http_options.model_copy(
+                    update={"base_url": base_url}
+                )
             self.client = google_genai.Client(**config)
         except ValueError as e:
             raise provider.LLMError(

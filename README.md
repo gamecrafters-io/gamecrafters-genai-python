@@ -166,6 +166,29 @@ client = genai.Client(
 )
 ```
 
+To send a provider's requests to another server, such as a proxy or a gateway
+that serves the provider's API, set its `base_url`:
+
+```python
+client = genai.Client(
+    {
+        "openai": {
+            "api_key": openai_api_key,
+            "base_url": "https://gateway.example.com/v1",
+        },
+        "anthropic": {
+            "api_key": anthropic_api_key,
+            "base_url": "https://gateway.example.com/anthropic",
+        },
+    }
+)
+```
+
+A base URL replaces the provider's default one, so it takes the same form:
+`https://api.openai.com/v1` for OpenAI, `https://api.deepseek.com` for
+DeepSeek, `https://api.anthropic.com` for Anthropic, and
+`https://generativelanguage.googleapis.com` for Gemini.
+
 `client.configure` takes the same mapping later; a provider that was already
 created is created again, with the new arguments, by its next request. A
 provider whose SDK is not installed raises an `ImportError` that names the

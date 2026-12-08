@@ -43,7 +43,10 @@ class DeepSeekProvider(openai_provider.OpenAIProvider):
         Raises:
             LLMError: Neither `api_key` nor `DEEPSEEK_API_KEY` is set.
         """
-        config.setdefault("base_url", _BASE_URL)
+        # A base URL of None would make the SDK send the DeepSeek key to
+        # OPENAI_BASE_URL or OpenAI instead.
+        if config.get("base_url") is None:
+            config["base_url"] = _BASE_URL
         if config.get("api_key") is None:
             config["api_key"] = os.environ.get(_API_KEY_VARIABLE)
         # Without a key, the SDK would send OPENAI_API_KEY to DeepSeek.

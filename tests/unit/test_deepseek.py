@@ -55,6 +55,15 @@ def test_provider_config_overrides_the_environment(monkeypatch):
     )
 
 
+def test_provider_takes_a_base_url_of_none_as_unset(monkeypatch):
+    monkeypatch.setenv("OPENAI_BASE_URL", "https://openai.example.com/v1")
+
+    llm_provider = deepseek.DeepSeekProvider(api_key="test-key", base_url=None)
+
+    for client in (llm_provider.client, llm_provider.async_client):
+        assert str(client.base_url).startswith("https://api.deepseek.com")
+
+
 def test_provider_never_falls_back_to_the_openai_key(monkeypatch):
     monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
     monkeypatch.setenv("OPENAI_API_KEY", "openai-key")

@@ -1,6 +1,8 @@
 import base64
+import copy
 import types
 
+import httpx2
 import pytest
 from google.genai import errors as google_errors
 from google.genai import types as google_types
@@ -646,3 +648,85 @@ def test_provider_without_api_key_raises_llm_error(monkeypatch):
         provider.LLMError, match="Could not create the Gemini client"
     ):
         gemini.GeminiProvider()
+
+
+class _RecordingClient:
+    """Stands in for `google.genai.Client` and records its arguments."""
+
+    def __init__(self, **config):
+        self.config = config
+
+
+@pytest.mark.parametrize(
+    "http_options",
+    [
+        None,
+        {
+            "base_url": "https://ignored.example.com",
+            "headers": {"x-gateway-key": "gateway-key"},
+        },
+        google_types.HttpOptions(
+            base_url="https://ignored.example.com",
+            headers={"x-gateway-key": "gateway-key"},
+        ),
+    ],
+    ids=["none", "dict", "http-options"],
+)
+def test_provider_sets_the_base_url_of_the_http_options(
+    monkeypatch, http_options
+):
+    monkeypatch.setattr(gemini.google_genai, "Client", _RecordingClient)
+    original_http_options = copy.deepcopy(http_options)
+
+    llm_provider = gemini.GeminiProvider(
+        api_key="test-key",
+        base_url="https://gateway.example.com/gemini",
+        http_options=http_options,
+    )
+
+    sdk_options = llm_provider.client.config["http_options"]
+    assert sdk_options.base_url == "https://gateway.example.com/gemini"
+    assert http_options == original_http_options
+    if http_options is not None:
+        assert sdk_options.headers == {"x-gateway-key": "gateway-key"}
+
+
+def test_provider_sends_requests_to_the_base_url():
+    requests = []
+
+    def handle(request):
+        requests.append(request)
+        candidate = {
+            "content": {"role": "model", "parts": [{"text": "Hi!"}]},
+            "finishReason": "STOP",
+        }
+        return httpx2.Response(200, json={"candidates": [candidate]})
+
+    with httpx2.Client(transport=httpx2.MockTransport(handle)) as http_client:
+        llm_provider = gemini.GeminiProvider(
+            api_key="test-key",
+            base_url="https://gateway.example.com/gemini",
+            http_options={"api_version": "v1beta", "httpx_client": http_client},
+        )
+        completion = llm_provider.chat_completions_create(
+            "gemini-test", [{"role": "user", "content": "Hi"}]
+        )
+
+    assert completion.choices[0].message.content == "Hi!"
+    assert [str(request.url) for request in requests] == [
+        "https://gateway.example.com/gemini/v1beta/models/"
+        "gemini-test:generateContent"
+    ]
+
+
+def test_provider_without_base_url_passes_the_http_options_as_they_are(
+    monkeypatch,
+):
+    monkeypatch.setattr(gemini.google_genai, "Client", _RecordingClient)
+    http_options = {"base_url": "https://proxy.example.com"}
+
+    llm_provider = gemini.GeminiProvider(
+        api_key="test-key", http_options=http_options
+    )
+
+    assert llm_provider.client.config["http_options"] is http_options

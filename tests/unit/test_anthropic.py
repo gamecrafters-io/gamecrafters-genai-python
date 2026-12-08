@@ -602,3 +602,14 @@ async def test_astream_converts_events_from_the_async_client(llm_provider):
 
     assert chunks[-1].choices[0].finish_reason == "tool_calls"
     assert stream.closed
+
+
+def test_provider_passes_the_base_url_to_both_clients():
+    llm_provider = anthropic_provider.AnthropicProvider(
+        api_key="test-key", base_url="https://gateway.example.com/anthropic"
+    )
+
+    for client in (llm_provider.client, llm_provider.async_client):
+        assert str(client.base_url).startswith(
+            "https://gateway.example.com/anthropic"
+        )

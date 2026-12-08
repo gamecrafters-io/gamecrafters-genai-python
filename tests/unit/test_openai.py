@@ -231,3 +231,12 @@ def test_provider_without_api_key_raises_llm_error(monkeypatch):
         provider.LLMError, match="Could not create the OpenAI client"
     ):
         openai_provider.OpenAIProvider()
+
+
+def test_provider_passes_the_base_url_to_both_clients():
+    llm_provider = openai_provider.OpenAIProvider(
+        api_key="test-key", base_url="https://gateway.example.com/v1"
+    )
+
+    for client in (llm_provider.client, llm_provider.async_client):
+        assert str(client.base_url).startswith("https://gateway.example.com/v1")

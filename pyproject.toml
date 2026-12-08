@@ -55,6 +55,7 @@ Issues = "https://github.com/gamecrafters-io/gamecrafters-genai-python/issues"
 dev = [
     "anthropic>=1.0.0",
     "google-genai>=2.25.0",
+    "httpx2>=2.18.0",
     "openai>=3.3.1",
     "pytest>=9.1.1",
     "pytest-asyncio",

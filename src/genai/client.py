@@ -65,9 +65,12 @@ class Client:
 
         Args:
             provider_configs: The constructor arguments of each provider, by
-                provider key, such as `{"openai": {"api_key": key}}`. A
-                provider without an entry is created without arguments, and
-                then usually reads its API key from the environment.
+                provider key, such as `{"openai": {"api_key": key}}`. Every
+                built-in provider takes an `api_key` and a `base_url`, the
+                server to send its requests to in place of the provider's
+                API. A provider without an entry is created without
+                arguments, and then usually reads its API key from the
+                environment.
 
         Raises:
             ValueError: A key of `provider_configs` is not a supported
