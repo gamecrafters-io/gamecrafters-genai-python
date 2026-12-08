@@ -25,7 +25,7 @@ from genai.client import Client
 from genai.errors import LLMError
 from genai.framework.chat import ChatCompletion, ChatCompletionChunk, Message
 from genai.provider import Provider, ProviderFactory
-from genai.utilities.tools import FunctionTool, Tools, tool
+from genai.utilities.tooling import FunctionTool, Tools, tool
 
 __all__ = (
     "Client",

@@ -10,7 +10,7 @@ import pydantic
 import pytest
 
 from genai.framework import chat
-from genai.utilities import tools as genai_tools
+from genai.utilities import tooling
 
 
 class Unit(enum.Enum):
@@ -123,7 +123,7 @@ _PLACE_SCHEMA = {
 
 
 def test_definitions_describe_functions_by_signature_and_docstring():
-    tools = genai_tools.Tools([get_weather])
+    tools = tooling.Tools([get_weather])
 
     assert tools.definitions() == [
         {
@@ -161,7 +161,7 @@ def test_definitions_describe_functions_by_signature_and_docstring():
 
 
 def test_definitions_inline_nested_models_and_flatten_optional_types():
-    [definition] = genai_tools.Tools([plan_trip]).definitions()
+    [definition] = tooling.Tools([plan_trip]).definitions()
 
     assert definition["function"]["parameters"] == {
         "type": "object",
@@ -192,7 +192,7 @@ def test_definitions_inline_nested_models_and_flatten_optional_types():
 
 
 def test_definitions_turn_discriminated_unions_into_any_of():
-    [definition] = genai_tools.Tools([adopt]).definitions()
+    [definition] = tooling.Tools([adopt]).definitions()
 
     assert definition["function"]["parameters"]["properties"]["pet"] == {
         "anyOf": [
@@ -217,7 +217,7 @@ def test_definitions_turn_discriminated_unions_into_any_of():
 
 
 def test_definitions_of_a_function_without_parameters_or_docstring():
-    assert genai_tools.Tools([ping]).definitions() == [
+    assert tooling.Tools([ping]).definitions() == [
         {
             "type": "function",
             "function": {
@@ -240,7 +240,7 @@ def test_definitions_of_a_bound_method_leave_out_self():
             return self.total
 
     counter = Counter()
-    tools = genai_tools.Tools([counter.add])
+    tools = tooling.Tools([counter.add])
 
     tools.execute_tool([_call("call_1", "add", '{"amount": 2}')])
 
@@ -261,7 +261,7 @@ def test_definitions_keep_tool_definitions_as_given():
         },
     }
     server_tool = {"google_search": {}}
-    tools = genai_tools.Tools([definition, get_weather, server_tool])
+    tools = tooling.Tools([definition, get_weather, server_tool])
 
     definitions = tools.definitions()
     definitions[0]["function"]["name"] = "changed"
@@ -289,7 +289,7 @@ def test_definitions_keep_tool_definitions_as_given():
 )
 def test_tools_reject_what_they_cannot_describe(tool, error):
     with pytest.raises(TypeError, match=error):
-        genai_tools.Tools([tool])
+        tooling.Tools([tool])
 
 
 def test_tools_reject_two_tools_with_the_same_name():
@@ -298,24 +298,24 @@ def test_tools_reject_two_tools_with_the_same_name():
     with pytest.raises(
         ValueError, match="More than one tool is named 'get_weather'."
     ):
-        genai_tools.Tools([get_weather, definition])
+        tooling.Tools([get_weather, definition])
 
 
 @pytest.mark.parametrize(
-    "decorate", [genai_tools.tool, genai_tools.tool()], ids=["bare", "called"]
+    "decorate", [tooling.tool, tooling.tool()], ids=["bare", "called"]
 )
 def test_tool_describes_a_function_as_tools_do(decorate):
     function_tool = decorate(get_weather)
 
-    assert isinstance(function_tool, genai_tools.FunctionTool)
+    assert isinstance(function_tool, tooling.FunctionTool)
     assert function_tool.name == "get_weather"
     assert function_tool.definition() == (
-        genai_tools.Tools([get_weather]).definitions()[0]
+        tooling.Tools([get_weather]).definitions()[0]
     )
 
 
 def test_tool_still_runs_as_the_function():
-    @genai_tools.tool
+    @tooling.tool
     def get_time(zone: str = "UTC") -> str:
         """Returns the current time.
 
@@ -332,7 +332,7 @@ def test_tool_still_runs_as_the_function():
     assert inspect.getdoc(get_time).startswith("Returns the current time.")
     assert str(inspect.signature(get_time)) == "(zone: str = 'UTC') -> str"
     assert repr(get_time) == "<FunctionTool 'get_time'>"
-    assert genai_tools.Tools([get_time]).definitions() == [
+    assert tooling.Tools([get_time]).definitions() == [
         {
             "type": "function",
             "function": {
@@ -354,7 +354,7 @@ def test_tool_still_runs_as_the_function():
 
 
 def test_tool_gives_the_tool_another_name_and_description():
-    @genai_tools.tool(name="look_up", description="Looks a word up.")
+    @tooling.tool(name="look_up", description="Looks a word up.")
     def find(word: str) -> str:
         """Finds a word in the dictionary.
 
@@ -363,7 +363,7 @@ def test_tool_gives_the_tool_another_name_and_description():
         """
         return f"{word}: found"
 
-    tools = genai_tools.Tools([find])
+    tools = tooling.Tools([find])
 
     assert find.__name__ == "find"
     assert tools.definitions() == [
@@ -406,7 +406,7 @@ def test_tool_names_a_callable_without_a_name():
         def __call__(self, number: int) -> int:
             return number + 1
 
-    increment = genai_tools.tool(Increment(), name="increment")
+    increment = tooling.tool(Increment(), name="increment")
 
     assert increment.name == "increment"
     assert increment(1) == 2
@@ -414,17 +414,17 @@ def test_tool_names_a_callable_without_a_name():
         TypeError,
         match=re.escape("has no name: give it one with tool(name=...)."),
     ):
-        genai_tools.Tools([Increment()])
+        tooling.Tools([Increment()])
 
 
 def test_tool_keeps_an_async_function_async():
-    @genai_tools.tool
+    @tooling.tool
     async def fetch(url: str) -> str:
         """Fetches a page."""
         await asyncio.sleep(0)
         return f"fetched {url}"
 
-    [message] = genai_tools.Tools([fetch]).execute_tool(
+    [message] = tooling.Tools([fetch]).execute_tool(
         [_call("call_1", "fetch", '{"url": "b"}')]
     )
 
@@ -449,16 +449,16 @@ def test_tool_keeps_an_async_function_async():
 )
 def test_tool_rejects_what_it_cannot_describe(function, error):
     with pytest.raises(TypeError, match=re.escape(error)):
-        genai_tools.tool(function)
+        tooling.tool(function)
 
 
 def test_tools_reject_a_function_tool_named_like_another_tool():
-    renamed_ping = genai_tools.tool(ping, name="get_weather")
+    renamed_ping = tooling.tool(ping, name="get_weather")
 
     with pytest.raises(
         ValueError, match="More than one tool is named 'get_weather'."
     ):
-        genai_tools.Tools([get_weather, renamed_ping])
+        tooling.Tools([get_weather, renamed_ping])
 
 
 def test_execute_tool_runs_parallel_calls_with_validated_arguments():
@@ -469,7 +469,7 @@ def test_execute_tool_runs_parallel_calls_with_validated_arguments():
         received.append((place, unit))
         return place
 
-    tools = genai_tools.Tools([get_weather, locate, adopt])
+    tools = tooling.Tools([get_weather, locate, adopt])
 
     messages = tools.execute_tool(
         [
@@ -519,7 +519,7 @@ def test_execute_tool_validates_every_call_before_running_any():
         ran.append(text)
         return text
 
-    tools = genai_tools.Tools([record, get_weather])
+    tools = tooling.Tools([record, get_weather])
 
     with pytest.raises(
         ValueError, match="Invalid arguments for tool 'get_weather'"
@@ -536,7 +536,7 @@ def test_execute_tool_validates_every_call_before_running_any():
 
 
 def test_execute_tool_rejects_arguments_that_are_not_a_json_object():
-    tools = genai_tools.Tools([get_weather])
+    tools = tooling.Tools([get_weather])
 
     with pytest.raises(
         ValueError,
@@ -551,7 +551,7 @@ def test_execute_tool_rejects_arguments_that_are_not_a_json_object():
 @pytest.mark.parametrize("name", ["get_time", "nope"])
 def test_execute_tool_rejects_a_call_without_a_python_function(name):
     definition = {"type": "function", "function": {"name": "get_time"}}
-    tools = genai_tools.Tools([get_weather, definition])
+    tools = tooling.Tools([get_weather, definition])
 
     with pytest.raises(ValueError, match=f"Cannot run tool '{name}'"):
         tools.execute_tool([_call("call_1", name, "{}")])
@@ -559,7 +559,7 @@ def test_execute_tool_rejects_a_call_without_a_python_function(name):
 
 @pytest.mark.parametrize("tool_calls", [None, []])
 def test_execute_tool_without_calls_returns_no_messages(tool_calls):
-    assert genai_tools.Tools([get_weather]).execute_tool(tool_calls) == []
+    assert tooling.Tools([get_weather]).execute_tool(tool_calls) == []
 
 
 @pytest.mark.parametrize(
@@ -579,7 +579,7 @@ def test_execute_tool_returns_strings_as_is_and_other_results_as_json(
     def answer() -> Any:
         return result
 
-    tools = genai_tools.Tools([answer])
+    tools = tooling.Tools([answer])
 
     [message] = tools.execute_tool([_call("call_1", "answer", "")])
 
@@ -591,7 +591,7 @@ def test_execute_tool_runs_an_async_function_in_an_event_loop():
         await asyncio.sleep(0)
         return f"Noon in {place.city}"
 
-    tools = genai_tools.Tools([get_time])
+    tools = tooling.Tools([get_time])
 
     [message] = tools.execute_tool(
         [_call("call_1", "get_time", '{"place": {"city": "Oslo"}}')]
@@ -613,7 +613,7 @@ async def test_aexecute_tool_awaits_async_functions_and_threads_sync_ones():
         await asyncio.sleep(0)
         return text.lower()
 
-    tools = genai_tools.Tools([shout, whisper])
+    tools = tooling.Tools([shout, whisper])
 
     messages = await tools.aexecute_tool(
         [
@@ -638,7 +638,7 @@ async def test_aexecute_tool_validates_every_call_before_running_any():
         ran.append(text)
         return text
 
-    tools = genai_tools.Tools([record])
+    tools = tooling.Tools([record])
 
     with pytest.raises(ValueError, match="Invalid arguments for tool 'record'"):
         await tools.aexecute_tool(

@@ -31,14 +31,14 @@ from typing import Any, Literal, TypeAlias, overload
 
 from genai import provider
 from genai.framework import chat
-from genai.utilities import tools as genai_tools
+from genai.utilities import tooling
 
 _THINK_START_TAG = "<think>"
 _THINK_END_TAG = "</think>"
 
 # The tools that a request takes: a `Tools`, or the tools to make one of.
 _ToolsArgument: TypeAlias = (
-    genai_tools.Tools | collections.abc.Iterable[genai_tools.Tool]
+    tooling.Tools | collections.abc.Iterable[tooling.Tool]
 )
 
 
@@ -361,7 +361,7 @@ class Completions:
         llm_provider: provider.Provider,
         model_name: str,
         messages: collections.abc.Sequence[chat.Message | dict[str, Any]],
-        tools: genai_tools.Tools,
+        tools: tooling.Tools,
         max_turns: int,
         parameters: dict[str, Any],
     ) -> chat.ChatCompletion:
@@ -394,7 +394,7 @@ class Completions:
         llm_provider: provider.Provider,
         model_name: str,
         messages: collections.abc.Sequence[chat.Message | dict[str, Any]],
-        tools: genai_tools.Tools,
+        tools: tooling.Tools,
         max_turns: int,
         parameters: dict[str, Any],
     ) -> chat.ChatCompletion:
@@ -479,11 +479,11 @@ def _check_max_turns(max_turns: int | None, stream: bool) -> None:
         raise ValueError(f"max_turns must be at least 1, got {max_turns}.")
 
 
-def _as_tools(tools: _ToolsArgument) -> genai_tools.Tools:
+def _as_tools(tools: _ToolsArgument) -> tooling.Tools:
     """Returns `tools` as a `Tools`, making one of them if needed."""
-    if isinstance(tools, genai_tools.Tools):
+    if isinstance(tools, tooling.Tools):
         return tools
-    return genai_tools.Tools(tools)
+    return tooling.Tools(tools)
 
 
 def _check_provider_key(provider_key: str) -> None:

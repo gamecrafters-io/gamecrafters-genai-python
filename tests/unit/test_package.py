@@ -8,7 +8,7 @@ from genai import client
 from genai import errors
 from genai import provider
 from genai.framework import chat
-from genai.utilities import tools
+from genai.utilities import tooling
 
 # Runs in a fresh interpreter, where a meta path finder stands in for an
 # environment without the optional provider SDKs and records every attempt to
@@ -74,6 +74,6 @@ def test_package_exports_the_public_api():
     assert genai.Provider is provider.Provider
     assert genai.ProviderFactory is provider.ProviderFactory
     assert genai.LLMError is errors.LLMError
-    assert genai.Tools is tools.Tools
-    assert genai.FunctionTool is tools.FunctionTool
-    assert genai.tool is tools.tool
+    assert genai.Tools is tooling.Tools
+    assert genai.FunctionTool is tooling.FunctionTool
+    assert genai.tool is tooling.tool
