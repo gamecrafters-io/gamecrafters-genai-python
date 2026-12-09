@@ -403,6 +403,135 @@ def test_convert_parameters_rejects_an_unknown_tool_choice(message_converter):
         message_converter.convert_parameters({"tool_choice": "sometimes"})
 
 
+def test_convert_parameters_makes_a_json_schema_format_the_output_format(
+    message_converter,
+):
+    schema = {
+        "type": "object",
+        "properties": {
+            "score": {"type": "integer", "minimum": 1, "maximum": 5},
+            "reason": {"type": "string", "description": "Why."},
+        },
+        "required": ["score", "reason"],
+        "additionalProperties": False,
+    }
+
+    parameters = message_converter.convert_parameters(
+        {
+            "response_format": {
+                "type": "json_schema",
+                "json_schema": {
+                    "name": "rating",
+                    "schema": schema,
+                    "strict": True,
+                },
+            },
+            "output_config": {"effort": "low"},
+        }
+    )
+
+    assert parameters == {
+        "max_tokens": 4096,
+        "output_config": {
+            "effort": "low",
+            "format": {
+                "type": "json_schema",
+                "schema": {
+                    "type": "object",
+                    "properties": {
+                        "score": {
+                            "type": "integer",
+                            "description": "{minimum: 1, maximum: 5}",
+                        },
+                        "reason": {"type": "string", "description": "Why."},
+                    },
+                    "additionalProperties": False,
+                    "required": ["score", "reason"],
+                },
+            },
+        },
+    }
+    assert "description" not in schema["properties"]["score"]
+
+
+def test_convert_parameters_keeps_the_format_of_output_config(
+    message_converter,
+):
+    output_format = {"type": "json_schema", "schema": {"type": "string"}}
+
+    parameters = message_converter.convert_parameters(
+        {
+            "response_format": {
+                "type": "json_schema",
+                "json_schema": {"name": "a", "schema": {"type": "integer"}},
+            },
+            "output_config": {"format": output_format},
+        }
+    )
+
+    assert parameters["output_config"] == {"format": output_format}
+
+
+def test_convert_parameters_drops_a_text_response_format(message_converter):
+    parameters = message_converter.convert_parameters(
+        {"response_format": {"type": "text"}}
+    )
+
+    assert parameters == {"max_tokens": 4096}
+
+
+@pytest.mark.parametrize(
+    ("response_format", "error"),
+    [
+        (
+            {"type": "json_object"},
+            "Unsupported response_format type 'json_object' for Anthropic",
+        ),
+        (
+            {"type": "json_schema", "json_schema": {"name": "a"}},
+            "A json_schema response_format needs a schema",
+        ),
+        (
+            {
+                "type": "json_schema",
+                "json_schema": {"name": "a", "schema": {"description": "Any"}},
+            },
+            "Cannot convert the response_format schema for Anthropic",
+        ),
+    ],
+    ids=["json_object", "no_schema", "untyped_schema"],
+)
+def test_convert_parameters_rejects_unsupported_response_formats(
+    message_converter, response_format, error
+):
+    with pytest.raises(ValueError, match=error):
+        message_converter.convert_parameters(
+            {"response_format": response_format}
+        )
+
+
+def test_create_sends_the_response_format_as_the_output_format(llm_provider):
+    messages, _ = _use_fake_messages(
+        llm_provider, _sdk_message([{"type": "text", "text": '"Paris"'}])
+    )
+
+    completion = llm_provider.chat_completions_create(
+        "claude-test",
+        [{"role": "user", "content": "Name a city."}],
+        response_format={
+            "type": "json_schema",
+            "json_schema": {"name": "city", "schema": {"type": "string"}},
+        },
+    )
+
+    [request] = messages.requests
+    assert request["output_config"] == {
+        "format": {"type": "json_schema", "schema": {"type": "string"}}
+    }
+    assert "response_format" not in request
+    assert completion.choices[0].message.content == '"Paris"'
+
+
 def test_convert_response_returns_text_reasoning_and_parallel_tool_calls(
     message_converter,
 ):

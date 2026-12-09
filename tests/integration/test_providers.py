@@ -1,5 +1,6 @@
 import os
 
+import pydantic
 import pytest
 
 import genai
@@ -120,6 +121,27 @@ def test_tool_call_round_trip(model):
 
     answer = final.choices[0].message.content.lower()
     assert "21" in answer or "sunny" in answer
+
+
+class Capital(pydantic.BaseModel):
+    """A country's capital city."""
+
+    country: str
+    city: str
+
+
+@pytest.mark.parametrize("model", _MODELS)
+def test_create_answers_in_the_response_format(model):
+    response = genai.Client().chat.completions.create(
+        model=model,
+        messages=[
+            {"role": "user", "content": "What is the capital of France?"}
+        ],
+        response_format=Capital,
+    )
+
+    capital = Capital.model_validate_json(response.choices[0].message.content)
+    assert "paris" in capital.city.lower()
 
 
 def get_weather(city: str) -> dict[str, str | int]:

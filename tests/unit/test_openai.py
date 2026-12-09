@@ -144,6 +144,31 @@ def test_create_sends_openai_messages_and_returns_a_canonical_completion(
     assert completion.usage.total_tokens == 7
 
 
+def test_create_sends_the_response_format_as_it_is(llm_provider):
+    completions, _ = _use_fake_completions(
+        llm_provider, openai_chat.ChatCompletion.model_validate(_COMPLETION)
+    )
+    response_format = {
+        "type": "json_schema",
+        "json_schema": {
+            "name": "answer",
+            "schema": {
+                "type": "object",
+                "properties": {"text": {"type": "string"}},
+                "required": ["text"],
+                "additionalProperties": False,
+            },
+            "strict": True,
+        },
+    }
+
+    llm_provider.chat_completions_create(
+        "gpt-test", [], response_format=response_format
+    )
+
+    assert completions.requests[0]["response_format"] == response_format
+
+
 def test_create_wraps_sdk_errors(llm_provider):
     error = openai.OpenAIError("Rate limit reached.")
     _use_fake_completions(llm_provider, error)

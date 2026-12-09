@@ -45,6 +45,7 @@
         <li><a href="#streaming">Streaming</a></li>
         <li><a href="#async-requests">Async Requests</a></li>
         <li><a href="#tools">Tools</a></li>
+        <li><a href="#structured-outputs">Structured Outputs</a></li>
       </ul>
     </li>
     <li><a href="#roadmap">Roadmap</a></li>
@@ -75,6 +76,8 @@ Key features:
   validates the arguments of each call.
 - An automatic tool loop: given `max_turns`, a request runs the tool calls that
   the model makes and sends back the results until the model answers.
+- Structured outputs: `response_format` asks for an answer in JSON that matches
+  a pydantic model or a JSON schema, in the form that each provider takes.
 - The model's reasoning, where the provider returns it, in the message's
   `reasoning_content`.
 
@@ -307,6 +310,55 @@ is a string and as JSON otherwise; `aexecute_tool` does the same without
 blocking the event loop. Send `messages` again for the model's answer. Tools
 can also include tool definitions in the OpenAI format and a provider's own
 tools, such as Google's `{"google_search": {}}`, which go to the model as is.
+
+### Structured Outputs
+
+`response_format` asks the model to answer in JSON. Given a pydantic model
+class, the answer is a JSON object that matches the model's schema, and the
+message's content parses into the model:
+
+```python
+import pydantic
+
+
+class Capital(pydantic.BaseModel):
+    country: str
+    city: str
+
+
+response = client.chat.completions.create(
+    model="openai/gpt-5-mini",
+    messages=[{"role": "user", "content": "What is the capital of France?"}],
+    response_format=Capital,
+)
+capital = Capital.model_validate_json(response.choices[0].message.content)
+print(capital.city)
+```
+
+The class goes to the provider as a `json_schema` response format named after
+the class, with its JSON schema in the strict form of OpenAI's structured
+outputs: every property is required, even one with a default, and objects take
+no other properties. A field whose type allows `None` lets the model answer
+`null`.
+
+`response_format` also takes a response format in the OpenAI format, such as
+`{"type": "json_object"}` for any JSON object, or a `json_schema` format with a
+schema that you write. Each provider takes it in its own way:
+
+- OpenAI takes it as is.
+- DeepSeek takes JSON objects but no schema, so a `json_schema` format becomes
+  `{"type": "json_object"}`, and its schema goes to the model in a system
+  message after the conversation. The model follows the schema, but the API
+  does not enforce it.
+- Anthropic takes the schema of a `json_schema` format as its output format,
+  with the keywords that it does not support, such as `minimum`, moved into
+  descriptions. Anthropic has no JSON output without a schema, so a
+  `json_object` format raises a `ValueError`.
+- Google answers with the `application/json` media type, and the schema of a
+  `json_schema` format becomes the response JSON schema.
+
+The answer may still not parse, such as when it reaches `max_tokens`, which
+makes the choice's `finish_reason` `"length"`.
 
 [Back to top](#readme-top)
 

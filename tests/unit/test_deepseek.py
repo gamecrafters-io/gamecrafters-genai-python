@@ -1,3 +1,4 @@
+import json
 import types
 
 import openai
@@ -7,6 +8,31 @@ from openai.types import chat as openai_chat
 from genai import errors
 from genai.framework import chat
 from genai.providers import deepseek
+
+_RATING_SCHEMA = {
+    "type": "object",
+    "properties": {"score": {"type": "integer"}},
+    "required": ["score"],
+    "additionalProperties": False,
+}
+
+
+def _sdk_completion(content):
+    return openai_chat.ChatCompletion.model_validate(
+        {
+            "id": "1",
+            "object": "chat.completion",
+            "created": 1,
+            "model": "deepseek-flash",
+            "choices": [
+                {
+                    "index": 0,
+                    "message": {"role": "assistant", "content": content},
+                    "finish_reason": "stop",
+                }
+            ],
+        }
+    )
 
 
 class _FakeCompletions:
@@ -122,6 +148,79 @@ def test_create_sends_reasoning_content_back():
         "reasoning_content": "Add.",
     }
     assert completion.choices[0].message.reasoning_content == "2 + 2 = 4."
+
+
+def test_create_asks_for_a_json_object_that_matches_the_schema():
+    llm_provider = deepseek.DeepSeekProvider(api_key="test-key")
+    completions = _use_fake_completions(
+        llm_provider, _sdk_completion('{"score": 4}')
+    )
+    messages = [{"role": "user", "content": "Rate the answer."}]
+
+    completion = llm_provider.chat_completions_create(
+        "deepseek-flash",
+        messages,
+        response_format={
+            "type": "json_schema",
+            "json_schema": {
+                "name": "rating",
+                "schema": _RATING_SCHEMA,
+                "strict": True,
+            },
+        },
+    )
+
+    [request] = completions.requests
+    assert request["response_format"] == {"type": "json_object"}
+    assert request["messages"] == [
+        {"role": "user", "content": "Rate the answer."},
+        {
+            "role": "system",
+            "content": (
+                "Reply with a JSON object that matches this JSON schema,"
+                " rather than the schema itself: "
+                + json.dumps(_RATING_SCHEMA)
+            ),
+        },
+    ]
+    assert messages == [{"role": "user", "content": "Rate the answer."}]
+    assert completion.choices[0].message.content == '{"score": 4}'
+
+
+def test_create_without_a_schema_asks_for_a_json_object():
+    llm_provider = deepseek.DeepSeekProvider(api_key="test-key")
+    completions = _use_fake_completions(llm_provider, _sdk_completion("{}"))
+
+    llm_provider.chat_completions_create(
+        "deepseek-flash",
+        [],
+        response_format={"type": "json_schema", "json_schema": {"name": "a"}},
+    )
+
+    [request] = completions.requests
+    assert request["response_format"] == {"type": "json_object"}
+    assert request["messages"] == [
+        {"role": "system", "content": "Reply with a JSON object."}
+    ]
+
+
+@pytest.mark.parametrize(
+    "response_format",
+    [{"type": "json_object"}, {"type": "text"}],
+    ids=["json_object", "text"],
+)
+def test_create_sends_other_response_formats_as_they_are(response_format):
+    llm_provider = deepseek.DeepSeekProvider(api_key="test-key")
+    completions = _use_fake_completions(llm_provider, _sdk_completion("{}"))
+    messages = [{"role": "user", "content": "Reply in JSON."}]
+
+    llm_provider.chat_completions_create(
+        "deepseek-flash", messages, response_format=response_format
+    )
+
+    [request] = completions.requests
+    assert request["response_format"] == response_format
+    assert request["messages"] == messages
 
 
 def test_errors_name_deepseek():

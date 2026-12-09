@@ -2,11 +2,13 @@ import concurrent.futures
 import threading
 import time
 
+import pydantic
 import pytest
 
 import genai
 from genai import provider
 from genai.framework import chat
+from genai.utilities import structured_output
 
 
 def _completion(model, content, reasoning_content=None):
@@ -50,6 +52,13 @@ def add(a: int, b: int) -> int:
 async def multiply(a: int, b: int) -> int:
     """Multiplies two numbers."""
     return a * b
+
+
+class Rating(pydantic.BaseModel):
+    """A rating of an answer."""
+
+    score: int
+    reason: str
 
 
 def _chunk(model, content):
@@ -354,6 +363,64 @@ def test_create_with_stream_sends_the_tool_definitions(created):
 
     [(_, fake)] = created
     assert fake.calls == [("stream", "m", [], {"tools": tools.definitions()})]
+
+
+def test_create_sends_a_model_as_a_json_schema_response_format(created):
+    genai.Client().chat.completions.create(
+        model="fake/m", messages=[], response_format=Rating
+    )
+
+    [(_, fake)] = created
+    assert fake.calls == [
+        (
+            "create",
+            "m",
+            [],
+            {"response_format": structured_output.to_response_format(Rating)},
+        )
+    ]
+
+
+def test_create_with_stream_sends_the_response_format(created):
+    list(
+        genai.Client().chat.completions.create(
+            model="fake/m",
+            messages=[],
+            stream=True,
+            response_format={"type": "json_object"},
+        )
+    )
+
+    [(_, fake)] = created
+    assert fake.calls == [
+        ("stream", "m", [], {"response_format": {"type": "json_object"}})
+    ]
+
+
+@pytest.mark.asyncio
+async def test_acreate_sends_a_model_as_a_json_schema_response_format(created):
+    await genai.Client().chat.completions.acreate(
+        model="fake/m", messages=[], response_format=Rating
+    )
+
+    [(_, fake)] = created
+    assert fake.calls == [
+        (
+            "acreate",
+            "m",
+            [],
+            {"response_format": structured_output.to_response_format(Rating)},
+        )
+    ]
+
+
+def test_create_rejects_a_response_format_of_another_type(created):
+    with pytest.raises(TypeError, match="response_format must be"):
+        genai.Client().chat.completions.create(
+            model="fake/m", messages=[], response_format="json"
+        )
+
+    assert not created
 
 
 def test_create_with_max_turns_runs_the_tool_calls_until_the_answer(created):

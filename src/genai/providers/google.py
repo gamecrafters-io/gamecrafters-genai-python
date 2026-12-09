@@ -16,6 +16,9 @@ contents, and the API's responses and stream chunks back:
   current turn without their signatures.
 - Tool parameter schemas lose the JSON Schema keywords outside Gemini's
   schema subset, such as `additionalProperties` and `$schema`.
+- A `json_object` or `json_schema` `response_format` asks for JSON with the
+  `application/json` response media type, and the schema of a `json_schema`
+  one becomes the response JSON schema, which takes JSON Schema as it is.
 
 Typical usage:
 
@@ -178,9 +181,11 @@ class GoogleMessageConverter:
         """Converts OpenAI request parameters into a generation config.
 
         `max_completion_tokens` and `max_tokens` become `max_output_tokens`,
-        `stop` becomes `stop_sequences`, and `tools` and `tool_choice` take
-        the Gemini format. Other parameters pass through as fields of
-        `GenerateContentConfig`, such as `temperature` or `thinking_config`.
+        `stop` becomes `stop_sequences`, `tools` and `tool_choice` take the
+        Gemini format, and `response_format` becomes `response_mime_type`
+        and `response_json_schema`, unless the parameters give them. Other
+        parameters pass through as fields of `GenerateContentConfig`, such as
+        `temperature` or `thinking_config`.
 
         Args:
             parameters: The request parameters in the OpenAI format.
@@ -189,7 +194,8 @@ class GoogleMessageConverter:
             A new `GenerateContentConfig`, as a dict.
 
         Raises:
-            ValueError: `tool_choice` has an unsupported value.
+            ValueError: `tool_choice` or `response_format` has an unsupported
+                value.
         """
         config = dict(parameters)
         for key in ("max_completion_tokens", "max_tokens"):
@@ -208,6 +214,10 @@ class GoogleMessageConverter:
             config["tool_config"] = {
                 "function_calling_config": _function_calling_config(tool_choice)
             }
+        response_format = config.pop("response_format", None)
+        if response_format is not None:
+            for key, value in _response_config(response_format).items():
+                config.setdefault(key, value)
         return config
 
     def convert_response(
@@ -633,6 +643,34 @@ def _function_calling_config(tool_choice: Any) -> dict[str, Any]:
         f"Unsupported tool_choice {tool_choice!r}; expected 'auto',"
         " 'required', 'none', or a function."
     )
+
+
+def _response_config(
+    response_format: collections.abc.Mapping[str, Any],
+) -> dict[str, Any]:
+    """Returns the generation config fields of an OpenAI `response_format`.
+
+    Returns:
+        The JSON media type for a `json_object` or `json_schema` response
+        format, with the schema of a `json_schema` one as the response JSON
+        schema; no fields for a `text` one, which is the default.
+
+    Raises:
+        ValueError: The response format has an unsupported type.
+    """
+    format_type = response_format.get("type")
+    if format_type == "text":
+        return {}
+    if format_type not in ("json_object", "json_schema"):
+        raise ValueError(
+            f"Unsupported response_format type {format_type!r} for Google;"
+            " expected 'text', 'json_object', or 'json_schema'."
+        )
+    fields = {"response_mime_type": "application/json"}
+    schema = (response_format.get("json_schema") or {}).get("schema")
+    if format_type == "json_schema" and schema is not None:
+        fields["response_json_schema"] = schema
+    return fields
 
 
 def _choice(candidate: Any, position: int) -> chat.Choice:

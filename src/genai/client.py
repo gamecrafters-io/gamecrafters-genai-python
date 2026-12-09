@@ -31,6 +31,7 @@ from typing import Any, Literal, TypeAlias, overload
 
 from genai import provider
 from genai.framework import chat
+from genai.utilities import structured_output
 from genai.utilities import tooling
 
 _THINK_START_TAG = "<think>"
@@ -176,6 +177,7 @@ class Completions:
         stream: Literal[False] = False,
         tools: _ToolsArgument | None = None,
         max_turns: int | None = None,
+        response_format: structured_output.ResponseFormat | None = None,
         **kwargs: Any,
     ) -> chat.ChatCompletion: ...
 
@@ -188,6 +190,7 @@ class Completions:
         stream: Literal[True],
         tools: _ToolsArgument | None = None,
         max_turns: None = None,
+        response_format: structured_output.ResponseFormat | None = None,
         **kwargs: Any,
     ) -> collections.abc.Iterator[chat.ChatCompletionChunk]: ...
 
@@ -200,6 +203,7 @@ class Completions:
         stream: bool,
         tools: _ToolsArgument | None = None,
         max_turns: int | None = None,
+        response_format: structured_output.ResponseFormat | None = None,
         **kwargs: Any,
     ) -> (
         chat.ChatCompletion | collections.abc.Iterator[chat.ChatCompletionChunk]
@@ -213,6 +217,7 @@ class Completions:
         stream: bool = False,
         tools: _ToolsArgument | None = None,
         max_turns: int | None = None,
+        response_format: structured_output.ResponseFormat | None = None,
         **kwargs: Any,
     ) -> (
         chat.ChatCompletion | collections.abc.Iterator[chat.ChatCompletionChunk]
@@ -244,6 +249,11 @@ class Completions:
                 caller runs the calls.
             max_turns: The most requests that the automatic tool loop makes;
                 ignored without `tools`.
+            response_format: The format of the answer: a pydantic model
+                class, for a JSON object that matches the model's JSON
+                schema, or a response format in the OpenAI format, such as
+                `{"type": "json_object"}`. The message's content is then the
+                answer as JSON text.
             **kwargs: Request parameters in the OpenAI format, such as
                 `temperature`, `max_tokens`, and `tool_choice`.
 
@@ -252,10 +262,13 @@ class Completions:
 
         Raises:
             ValueError: `model` is not a valid model of a supported provider,
-                `max_turns` is less than 1 or comes with `stream=True`, or
-                the tool loop got a tool call that it cannot run. An
-                exception that a tool raises propagates too.
-            TypeError: A tool cannot be described to the model.
+                `max_turns` is less than 1 or comes with `stream=True`, the
+                provider cannot take `response_format`, or the tool loop got
+                a tool call that it cannot run. An exception that a tool
+                raises propagates too.
+            TypeError: A tool cannot be described to the model, or
+                `response_format` is neither a pydantic model class nor a
+                mapping.
             ImportError: The provider's SDK is not installed.
             GenAIError: The provider failed to create the completion.
         """
@@ -263,6 +276,10 @@ class Completions:
         if tools is not None:
             tools = _as_tools(tools)
             kwargs["tools"] = tools.definitions()
+        if response_format is not None:
+            kwargs["response_format"] = structured_output.to_response_format(
+                response_format
+            )
         llm_provider, model_name = self._client._resolve_provider(model)
         if stream:
             return llm_provider.chat_completions_create_stream(
@@ -286,6 +303,7 @@ class Completions:
         stream: Literal[False] = False,
         tools: _ToolsArgument | None = None,
         max_turns: int | None = None,
+        response_format: structured_output.ResponseFormat | None = None,
         **kwargs: Any,
     ) -> chat.ChatCompletion: ...
 
@@ -298,6 +316,7 @@ class Completions:
         stream: Literal[True],
         tools: _ToolsArgument | None = None,
         max_turns: None = None,
+        response_format: structured_output.ResponseFormat | None = None,
         **kwargs: Any,
     ) -> collections.abc.AsyncIterator[chat.ChatCompletionChunk]: ...
 
@@ -310,6 +329,7 @@ class Completions:
         stream: bool,
         tools: _ToolsArgument | None = None,
         max_turns: int | None = None,
+        response_format: structured_output.ResponseFormat | None = None,
         **kwargs: Any,
     ) -> (
         chat.ChatCompletion
@@ -324,6 +344,7 @@ class Completions:
         stream: bool = False,
         tools: _ToolsArgument | None = None,
         max_turns: int | None = None,
+        response_format: structured_output.ResponseFormat | None = None,
         **kwargs: Any,
     ) -> (
         chat.ChatCompletion
@@ -342,6 +363,10 @@ class Completions:
         if tools is not None:
             tools = _as_tools(tools)
             kwargs["tools"] = tools.definitions()
+        if response_format is not None:
+            kwargs["response_format"] = structured_output.to_response_format(
+                response_format
+            )
         llm_provider, model_name = self._client._resolve_provider(model)
         if stream:
             return llm_provider.achat_completions_create_stream(

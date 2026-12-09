@@ -62,11 +62,9 @@ class OpenAIProvider(provider.Provider):
         **kwargs: Any,
     ) -> chat.ChatCompletion:
         """See base class."""
-        request_messages = self.converter.convert_request(messages)
+        request = self._request(model, messages, kwargs)
         try:
-            response = self.client.chat.completions.create(
-                model=model, messages=request_messages, **kwargs
-            )
+            response = self.client.chat.completions.create(**request)
         except openai.OpenAIError as e:
             raise errors.request_error(self._PROVIDER_NAME, e) from e
         return self.converter.convert_response(response)
@@ -78,10 +76,10 @@ class OpenAIProvider(provider.Provider):
         **kwargs: Any,
     ) -> chat.ChatCompletion:
         """See base class."""
-        request_messages = self.converter.convert_request(messages)
+        request = self._request(model, messages, kwargs)
         try:
             response = await self.async_client.chat.completions.create(
-                model=model, messages=request_messages, **kwargs
+                **request
             )
         except openai.OpenAIError as e:
             raise errors.request_error(self._PROVIDER_NAME, e) from e
@@ -94,10 +92,10 @@ class OpenAIProvider(provider.Provider):
         **kwargs: Any,
     ) -> collections.abc.Iterator[chat.ChatCompletionChunk]:
         """See base class."""
-        request_messages = self.converter.convert_request(messages)
+        request = self._request(model, messages, kwargs)
         try:
             with self.client.chat.completions.create(
-                model=model, messages=request_messages, stream=True, **kwargs
+                stream=True, **request
             ) as stream:
                 for chunk in stream:
                     yield self.converter.convert_chunk(chunk)
@@ -111,13 +109,30 @@ class OpenAIProvider(provider.Provider):
         **kwargs: Any,
     ) -> collections.abc.AsyncIterator[chat.ChatCompletionChunk]:
         """See base class."""
-        request_messages = self.converter.convert_request(messages)
+        request = self._request(model, messages, kwargs)
         try:
             stream = await self.async_client.chat.completions.create(
-                model=model, messages=request_messages, stream=True, **kwargs
+                stream=True, **request
             )
             async with stream:
                 async for chunk in stream:
                     yield self.converter.convert_chunk(chunk)
         except openai.OpenAIError as e:
             raise errors.request_error(self._PROVIDER_NAME, e) from e
+
+    def _request(
+        self,
+        model: str,
+        messages: collections.abc.Sequence[chat.Message | dict[str, Any]],
+        kwargs: collections.abc.Mapping[str, Any],
+    ) -> dict[str, Any]:
+        """Returns the arguments of `chat.completions.create` for a request.
+
+        The parameters pass through as they are, for the API to check, so
+        that parameters of OpenAI-compatible APIs work too.
+        """
+        return {
+            **kwargs,
+            "model": model,
+            "messages": self.converter.convert_request(messages),
+        }

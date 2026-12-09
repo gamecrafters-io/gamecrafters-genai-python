@@ -12,6 +12,10 @@ Messages API format, and the API's responses and stream events back:
   URLs.
 - Every `tool_use` block of a response becomes a tool call, and `thinking`
   blocks become the message's `reasoning_content`.
+- A `json_schema` `response_format` becomes the format of `output_config`,
+  with its schema in the subset of JSON Schema that Anthropic takes, as the
+  SDK's `transform_schema` converts it. Anthropic has no JSON output without
+  a schema, so a `json_object` format raises.
 
 Typical usage:
 
@@ -143,9 +147,10 @@ class AnthropicMessageConverter:
 
         `max_completion_tokens` becomes `max_tokens`, which defaults to 4096;
         `stop` becomes `stop_sequences`; function tools, `tool_choice`, and
-        `parallel_tool_calls` take the Anthropic format. Other parameters
-        pass through, so Anthropic's own parameters, such as `thinking`, work
-        too.
+        `parallel_tool_calls` take the Anthropic format; and a `json_schema`
+        `response_format` becomes the format of `output_config`, unless
+        `output_config` has one. Other parameters pass through, so
+        Anthropic's own parameters, such as `thinking`, work too.
 
         Args:
             parameters: The request parameters in the OpenAI format.
@@ -154,7 +159,8 @@ class AnthropicMessageConverter:
             New request parameters for `messages.create`.
 
         Raises:
-            ValueError: `tool_choice` has an unsupported value.
+            ValueError: `tool_choice` or `response_format` has an unsupported
+                value.
         """
         request = dict(parameters)
         max_completion_tokens = request.pop("max_completion_tokens", None)
@@ -176,6 +182,13 @@ class AnthropicMessageConverter:
             if parallel_tool_calls is False and choice["type"] != "none":
                 choice["disable_parallel_tool_use"] = True
             request["tool_choice"] = choice
+        response_format = request.pop("response_format", None)
+        if response_format is not None:
+            output_format = _output_format(response_format)
+            if output_format is not None:
+                output_config = dict(request.get("output_config") or {})
+                output_config.setdefault("format", output_format)
+                request["output_config"] = output_config
         return request
 
     def convert_response(self, response: Any) -> chat.ChatCompletion:
@@ -482,6 +495,41 @@ def _tool_choice(tool_choice: Any) -> dict[str, Any]:
     if tool_choice.get("type") == "function":
         return {"type": "tool", "name": tool_choice["function"]["name"]}
     return dict(tool_choice)  # Already in the Anthropic format.
+
+
+def _output_format(
+    response_format: collections.abc.Mapping[str, Any],
+) -> dict[str, Any] | None:
+    """Returns an OpenAI `response_format` as an Anthropic output format.
+
+    Returns:
+        The `json_schema` output format of a `json_schema` response format,
+        or None for a `text` one, which is the default.
+
+    Raises:
+        ValueError: The response format is neither `text` nor `json_schema`
+            with a schema that Anthropic can take.
+    """
+    format_type = response_format.get("type")
+    if format_type == "text":
+        return None
+    if format_type != "json_schema":
+        raise ValueError(
+            f"Unsupported response_format type {format_type!r} for Anthropic;"
+            " expected 'text' or 'json_schema'."
+        )
+    schema = (response_format.get("json_schema") or {}).get("schema")
+    if schema is None:
+        raise ValueError(
+            "A json_schema response_format needs a schema for Anthropic."
+        )
+    try:
+        schema = anthropic.transform_schema(schema)
+    except ValueError as e:
+        raise ValueError(
+            f"Cannot convert the response_format schema for Anthropic: {e}"
+        ) from e
+    return {"type": "json_schema", "schema": schema}
 
 
 def _finish_reason(stop_reason: str | None) -> str | None:

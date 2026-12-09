@@ -365,6 +365,88 @@ def test_convert_parameters_rejects_an_unknown_tool_choice(message_converter):
         message_converter.convert_parameters({"tool_choice": "sometimes"})
 
 
+def test_convert_parameters_makes_a_json_schema_format_the_response_schema(
+    message_converter,
+):
+    schema = {
+        "$defs": {"Step": {"type": "object", "properties": {}}},
+        "type": "object",
+        "properties": {
+            "steps": {"type": "array", "items": {"$ref": "#/$defs/Step"}}
+        },
+        "required": ["steps"],
+        "additionalProperties": False,
+    }
+
+    config = message_converter.convert_parameters(
+        {
+            "response_format": {
+                "type": "json_schema",
+                "json_schema": {"name": "plan", "schema": schema},
+            }
+        }
+    )
+
+    assert config == {
+        "response_mime_type": "application/json",
+        "response_json_schema": schema,
+    }
+    google_types.GenerateContentConfig.model_validate(config)
+
+
+@pytest.mark.parametrize(
+    ("response_format", "fields"),
+    [
+        ({"type": "text"}, {}),
+        ({"type": "json_object"}, {"response_mime_type": "application/json"}),
+        (
+            {"type": "json_schema", "json_schema": {"name": "a"}},
+            {"response_mime_type": "application/json"},
+        ),
+    ],
+    ids=["text", "json_object", "no_schema"],
+)
+def test_convert_parameters_maps_other_response_formats(
+    message_converter, response_format, fields
+):
+    config = message_converter.convert_parameters(
+        {"response_format": response_format}
+    )
+
+    assert config == fields
+
+
+def test_convert_parameters_keeps_the_given_response_fields(
+    message_converter,
+):
+    config = message_converter.convert_parameters(
+        {
+            "response_format": {
+                "type": "json_schema",
+                "json_schema": {"name": "a", "schema": {"type": "integer"}},
+            },
+            "response_mime_type": "text/x.enum",
+            "response_json_schema": {"type": "string", "enum": ["a", "b"]},
+        }
+    )
+
+    assert config == {
+        "response_mime_type": "text/x.enum",
+        "response_json_schema": {"type": "string", "enum": ["a", "b"]},
+    }
+
+
+def test_convert_parameters_rejects_an_unknown_response_format(
+    message_converter,
+):
+    with pytest.raises(
+        ValueError, match="Unsupported response_format type 'yaml' for Google"
+    ):
+        message_converter.convert_parameters(
+            {"response_format": {"type": "yaml"}}
+        )
+
+
 def test_convert_response_maps_parts_tool_calls_and_usage(message_converter):
     response = _sdk_response(
         [

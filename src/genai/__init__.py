@@ -19,6 +19,9 @@ and is imported only when a client first uses that provider.
 calls; given `max_turns`, a request runs them until the model answers. The
 `tool` decorator makes a function a `FunctionTool` where it is defined, under
 its own name and description or under ones that it gives.
+
+A request's `response_format`, such as a pydantic model class, asks the model
+for an answer in JSON that matches a schema.
 """
 
 from genai.client import Client
